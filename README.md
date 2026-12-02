@@ -1,3 +1,9 @@
+<div align="center">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/6/6c/EU-LABEL_AI_GENERATED_black_transparent.svg" alt="Repo is AI Modified" width="150">
+</div>
+
+---
+
 # Homelab RAG
 
 Ask questions about your own documents in Open WebUI. Documents come from
