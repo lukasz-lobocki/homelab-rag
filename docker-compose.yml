@@ -1,0 +1,65 @@
+name: homelab-rag
+
+# Shared definition of the two application containers (same image, different command).
+x-app: &app
+  build: .
+  image: homelab-rag:1.0
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DB_HOST: pgvector
+    DB_PORT: "5432"
+    DB_NAME: rag
+    DB_USER: rag
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  depends_on:
+    pgvector:
+      condition: service_healthy
+  security_opt:
+    - no-new-privileges:true
+  # If the containers cannot resolve dock.lan (see docs/2-configuration.md, "Name resolution"),
+  # uncomment ONE of these. host-gateway works when this stack runs on dock.lan itself.
+  # extra_hosts:
+  #   - "dock.lan:host-gateway"
+  #   - "dock.lan:192.168.1.10"
+
+services:
+  pgvector:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_DB: rag
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Only needed to inspect the database from another machine:
+    # ports:
+    #   - "127.0.0.1:5433:5432"
+
+  # Reads Paperless-ngx and Nextcloud and keeps the vector database in sync.
+  ingester:
+    <<: *app
+    command: ["loop"]
+
+  # OpenAI-compatible endpoint that Open WebUI connects to.
+  rag-api:
+    <<: *app
+    command: ["serve"]
+    ports:
+      - "${RAG_API_PORT:-8765}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  pgdata:
