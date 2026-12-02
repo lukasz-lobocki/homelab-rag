@@ -1,0 +1,164 @@
+# Homelab RAG
+
+Self-hosted RAG stack: reads documents from **Nextcloud** (WebDAV) and **Paperless-ngx**
+(REST), embeds them into **PostgreSQL + pgvector**, and answers questions through an
+**OpenAI-compatible HTTP API** that Open WebUI connects to. Read-only towards both
+source systems; nothing is ever written back to them.
+
+The three user guides in [`docs/`](../docs) are the product documentation, not internal
+notes. They are written for a non-developer homelab owner and are the source of truth
+for behaviour, every setting, and the troubleshooting table.
+
+## Commands
+
+There is no test suite, linter, formatter or CI configuration in this repository. Do not
+invent one unless asked.
+
+```bash
+docker compose up -d --build     # build + deploy; the only real build step
+docker compose up -d             # re-create containers after a changed .env
+docker compose logs -f ingester  # sync activity
+docker compose logs -f rag-api   # one line per question
+docker compose down -v           # remove everything including the index
+```
+
+Everything runtime-facing goes through one CLI, `python -m rag <command>`
+([rag/__main__.py](../rag/__main__.py)). Inside Docker the image's `ENTRYPOINT` is
+`python -m rag`, so `docker compose exec ingester <command>` is the same thing:
+
+```bash
+docker compose exec ingester status
+docker compose exec ingester sync --source nextcloud --force --allow-mass-delete
+docker compose exec ingester search "query" -k 10   # retrieval only, no chat model
+docker compose exec ingester ask "question"         # full round trip
+docker compose exec ingester skipped | retry-skipped
+docker compose run --rm ingester reset --yes        # delete the index
+```
+
+`search` and `status` are the closest thing to a smoke test: `search` exercises embedding,
+the hybrid query and the location joins without spending a chat completion.
+
+The local [`.venv/`](../.venv) has all dependencies installed and lets pure-Python logic
+run on the host, but `pgvector`, `dock.lan` and the inference server are only resolvable
+inside the Docker network — `status`, `sync`, `ask` and `serve` will block waiting for the
+database when run from the host. Use the venv for quick checks of dependency-free code:
+
+```bash
+.venv/bin/python -c "from rag.chunking import split_text; print(len(split_text(open('f.md').read())))"
+.venv/bin/python -m rag --help
+```
+
+Host Python is 3.14, the image is `python:3.13-slim`; keep syntax within 3.13.
+
+## Architecture
+
+One image serves both application containers ([Dockerfile](../Dockerfile),
+[docker-compose.yml](../docker-compose.yml)); they differ only by command:
+`ingester` runs `loop`, `rag-api` runs `serve`. Both talk to the same `pgvector` service
+and share all settings through the environment.
+
+Data flow: `sources/{paperless,nextcloud}.py` → `extract.py` → `chunking.py` →
+`llm.py` (embeddings) → `db.py` ← `retrieval.py` → `chat.py` → `api.py`.
+
+### The three-table model is the whole design
+
+[rag/db.py](../rag/db.py) stores `documents` (one row per unique *text*, keyed by unique
+`text_hash`), `chunks` (text + `vector` + generated `tsvector`) and `locations` (one row
+per Nextcloud file / Paperless-ngx document, pointing at a `document_id`). Many locations
+may point at one document — that indirection is how the same file kept in both systems is
+embedded once and searched once, and how deleting one copy keeps the entry alive. A
+location with `document_id IS NULL` is a "skipped" item, with the reason in `detail`.
+Never collapse these tables or store files in the database.
+
+### Dedup cascade
+
+`Syncer` ([rag/sync.py](../rag/sync.py)) evaluates each item and stops at the first match:
+unchanged version (Paperless `modified` / Nextcloud etag) → identical file bytes (MD5 +
+SHA-256 in `locations.checksums`) → identical normalised text (`text_hash`) → chunk,
+embed, store. Consequences to preserve:
+
+- **Paperless-ngx is synced first** so Nextcloud copies find it; `adopt_by_checksums`
+  re-points earlier Nextcloud entries at the Paperless document (its text went through OCR).
+- Whole Nextcloud folders are skipped via stored folder etags, saved only after a clean
+  run so a failed file is retried. `NEXTCLOUD_FULL_SCAN` / `sync --force` bypass this.
+- `_remove_missing` refuses to unlink more than `MAX_DELETE_RATIO` of a source (and more
+  than 20 items) unless `--allow-mass-delete`. Keep this guard.
+- Text must pass through `normalize_text()` before hashing or chunking, otherwise two
+  extractions of one document hash differently.
+
+### Index identity
+
+`Settings.index_identity()` (`EMBED_MODEL`, `EMBED_DIM`, `EMBED_DOC_TEMPLATE`,
+`FTS_CONFIG`) is recorded in `rag_meta` and verified by `init_schema()`. These values are
+baked into the vector column dimension and the generated `tsvector`, so a change makes
+both containers raise `IndexMismatch` and exit rather than silently mixing vectors. Any
+change to those four settings therefore needs `reset --yes` and must be documented.
+
+### Retrieval and chat
+
+Search is hybrid: one SQL statement in `Database.search()` ranks by vector distance and by
+`ts_rank_cd`, merges the two rankings with reciprocal rank fusion, and sets
+`hnsw.ef_search` to `candidates` first (an HNSW scan returns at most that many rows).
+`retrieval.py` groups hits into `Source` objects with their `Place`s and formats the
+context block and the trailing **Sources** list.
+
+`RagChat.prepare()` ([rag/chat.py](../rag/chat.py)) picks the last user message, optionally
+rewrites follow-ups into a standalone query, prepends excerpts, appends the caller's own
+system prompt as "Additional instructions from the user", and strips previously appended
+source lists out of history. Messages starting with `PASSTHROUGH_PREFIX` (`### Task:`)
+skip retrieval entirely — that is Open WebUI's background task traffic (titles, tags).
+Streaming relays upstream SSE chunks and injects the source list before the final chunk.
+
+## Conventions
+
+- **Adding a setting touches three places**: `Settings` field + parsing in `from_env()`
+  (+ `validate()` if it needs bounds), a commented entry in [.env.example](../.env.example),
+  and a row in the settings reference in [docs/2-configuration.md](../docs/2-configuration.md).
+  All settings come from the environment through the private helpers (`_get`, `_bool`,
+  `_int`, `_float`, `_csv`, `_json`) — never read `os.environ` elsewhere. `Settings` is
+  frozen and built once at startup.
+- **All SQL lives in `db.py`**; other modules call its methods. Uses psycopg 3 with
+  `autocommit=True` and `row_factory=dict_row`, `%s` placeholders with named params in
+  the search query, and `::vector` / `::text[]` / `::jsonb` casts. Identifiers that cannot
+  be parameterised (`dim`, `fts`) are interpolated only after validation, and `fts_config`
+  is regex-checked in `validate()` because it is interpolated into the schema.
+- **Concurrency is advisory locks**: `_LOCK_SCHEMA` for schema changes, `_LOCK_SYNC` as a
+  session lock so two syncs never overlap (`sync` exits 1 if the lock is held).
+- **Errors are one actionable line, not a traceback.** `main()` catches everything and
+  prints `Error: Type: message`. Raise `ConfigError` for settings problems, `LLMError`
+  for inference failures, `ExtractError` for unreadable files, `RuntimeError` in the source
+  clients. Error texts are matched by the troubleshooting table in
+  [docs/3-usage.md](../docs/3-usage.md) — e.g. "Nextcloud rejected the credentials",
+  "returned N dimensions but EMBED_DIM is 768" — so keep them recognisable when editing.
+- Per-item failures are logged and retried at the next sync; five consecutive failures
+  abort that source (`TooManyErrors`). Optional lookups degrade with a warning instead of
+  failing (Paperless checksums, tag names, query rewrite).
+- **Logging**: `log = logging.getLogger("rag.<module>")` per module, `%`-style lazy args,
+  one summary line per source at the end of a sync (`Stats.summary()`).
+- Every module starts with `from __future__ import annotations` and full type hints.
+  Docstrings explain *why* a non-obvious choice was made (paging by page number instead of
+  following Paperless' `next` link, late imports in `__main__.py` so `--help` works without
+  the DB driver, merged docx cells repeating) — match that style.
+- Parser libraries (`pypdf`, `docx`, `odf`, `charset_normalizer`) are imported **inside**
+  the functions in [rag/extract.py](../rag/extract.py), keeping extraction of one format
+  independent of the others.
+- Vectors cross module boundaries as pgvector text literals produced by
+  `llm.vector_literal()`.
+- `requirements.txt` pins ranges with upper bounds (`>=x,<y`); add new dependencies there
+  and expect a rebuild.
+- Source clients (`PaperlessClient`, `NextcloudClient`) are plain classes with `close()`,
+  constructed per sync. There is no plugin registry or abstract base class — a third source
+  would be a new module in `rag/sources/` plus a job entry in `Syncer.run()`.
+
+## Changing behaviour
+
+Behaviour, defaults, log wording, CLI flags and source-link formats are user-visible
+documentation. When you change any of them, update the matching guide: deployment steps in
+[docs/1-implementation.md](../docs/1-implementation.md), every setting and tuning advice in
+[docs/2-configuration.md](../docs/2-configuration.md), commands/maintenance/troubleshooting
+in [docs/3-usage.md](../docs/3-usage.md), and the ASCII diagram plus `Layout` section in
+[README.md](../README.md) when files move. Guides use tables heavily and address the reader
+as "you"; keep that voice.
+
+`.env` holds credentials and is gitignored; never commit real tokens, and keep secrets out
+of log lines and error messages.
