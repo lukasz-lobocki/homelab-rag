@@ -10,14 +10,7 @@ Ask questions about your own documents in Open WebUI. Documents come from
 Nextcloud and Paperless-ngx, are indexed in PostgreSQL with pgvector, and are
 answered by the models on your local OpenAI-compatible server.
 
-```
- Paperless-ngx :8081 ──┐  REST API (text already OCRed)
-                       ├──►  ingester  ──►  pgvector  ◄──  rag-api :8765  ◄──  Open WebUI :3000
- Nextcloud :8780 ──────┘  WebDAV          (chunks +        (OpenAI-compatible,     model "homelab-rag"
-                             │             vectors)         hybrid search)
-                             ▼                                   │
-                 embed-gemma:300m  ◄──────  inference server :4000/v1  ──────►  Qwen3.8-Flash
-```
+![image](docs/flow_image.svg)
 
 This stack adds three containers: `pgvector`, `ingester` and `rag-api`. Nextcloud,
 Paperless-ngx, the inference server and Open WebUI stay as they are; the stack only

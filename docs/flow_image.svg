@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 580" width="100%" height="100%" font-family="ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    
+    <filter id="card-shadow" x="-6%" y="-6%" width="114%" height="118%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.08" />
+    </filter>
+
+    
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#7c3aed" />
+    </marker>
+  </defs>
+
+  
+  <text x="40" y="42" font-size="18" font-weight="700" fill="#0f172a" letter-spacing="-0.2">Homelab RAG Pipeline</text>
+  <text x="40" y="62" font-size="12.5" fill="#64748b">Asynchronous document ingestion, hybrid vector retrieval, and local model routing</text>
+
+  <g transform="translate(835, 34)" font-size="11.5" font-weight="500" fill="#475569">
+    <line x1="0" y1="6" x2="24" y2="6" stroke="#2563eb" stroke-width="2.2" />
+    <text x="30" y="10">Ingestion &amp; Indexing</text>
+    <line x1="154" y1="6" x2="178" y2="6" stroke="#059669" stroke-width="2.2" />
+    <text x="184" y="10">Query &amp; Retrieval</text>
+    <line x1="292" y1="6" x2="316" y2="6" stroke="#7c3aed" stroke-width="2.2" />
+    <text x="322" y="10">Inference</text>
+  </g>
+
+  
+  <rect x="32" y="84" width="1176" height="226" rx="12" fill="none" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 5" />
+  <text x="48" y="104" font-size="10.5" font-weight="700" fill="#94a3b8" letter-spacing="0.8">INGESTION, STORAGE &amp; APPLICATION LAYER</text>
+
+  <rect x="32" y="328" width="1176" height="224" rx="12" fill="none" stroke="#c4b5fd" stroke-width="1.2" stroke-dasharray="5 5" />
+  <text x="48" y="348" font-size="10.5" font-weight="700" fill="#8b5cf6" letter-spacing="0.8">LOCAL MODEL INFERENCE LAYER</text>
+
+  
+
+  
+  <path d="M 224 152 L 338 152 Q 354 152 354 168 L 354 188 Q 354 202 370 202 L 404 202" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow-blue)" />
+
+  
+  <path d="M 224 264 L 338 264 Q 354 264 354 248 L 354 228 Q 354 214 370 214 L 404 214" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow-blue)" />
+
+  
+  <line x1="538" y1="208" x2="624" y2="208" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow-blue)" />
+
+  
+  <path d="M 472 248 L 472 466 Q 472 484 454 484 L 284 484" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
+
+  
+  <line x1="766" y1="208" x2="862" y2="208" stroke="#059669" stroke-width="2.2" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)" />
+
+  
+  <line x1="1008" y1="208" x2="1056" y2="208" stroke="#059669" stroke-width="2.2" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)" />
+
+  
+  <path d="M 935 256 L 935 376 Q 935 394 917 394 L 786 394" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
+
+  
+  <path d="M 604 394 L 516 394 Q 500 394 500 410 L 500 448 Q 500 464 484 464 L 284 464" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-violet)" />
+
+  
+  <path d="M 786 394 L 1068 394 Q 1086 394 1086 412 L 1086 436" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrow-violet)" />
+
+  
+
+  
+  <g transform="translate(234, 122)">
+    <rect width="154" height="22" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+    <text x="77" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">REST API · OCR text</text>
+  </g>
+
+  
+  <g transform="translate(234, 272)">
+    <rect width="154" height="22" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+    <text x="77" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">WebDAV · raw files</text>
+  </g>
+
+  
+  <g transform="translate(544, 178)">
+    <rect width="74" height="22" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" />
+    <text x="37" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">upsert</text>
+  </g>
+
+  
+  <g transform="translate(772, 178)">
+    <rect width="84" height="22" rx="6" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1" />
+    <text x="42" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857">BM25 + vec</text>
+  </g>
+
+  
+  <g transform="translate(306, 492)">
+    <rect width="152" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="76" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">chunk embeddings</text>
+  </g>
+
+  
+  <g transform="translate(316, 434)">
+    <rect width="142" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="71" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">query embedding</text>
+  </g>
+
+  
+  <g transform="translate(804, 364)">
+    <rect width="118" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="59" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">/v1/embeddings + chat</text>
+  </g>
+
+  
+  <g transform="translate(874, 402)">
+    <rect width="150" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="75" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">context + prompt</text>
+  </g>
+
+  
+
+  
+  <g transform="translate(48, 116)" filter="url(#card-shadow)">
+    <rect width="176" height="72" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+    <rect width="176" height="6" rx="3" fill="#3b82f6" />
+    <text x="88" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Paperless-ngx</text>
+    <text x="88" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#2563eb" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8081</text>
+  </g>
+
+  
+  <g transform="translate(48, 228)" filter="url(#card-shadow)">
+    <rect width="176" height="72" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+    <rect width="176" height="6" rx="3" fill="#0ea5e9" />
+    <text x="88" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Nextcloud</text>
+    <text x="88" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#0284c7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8780</text>
+  </g>
+
+  
+  <g transform="translate(408, 168)" filter="url(#card-shadow)">
+    <rect width="130" height="80" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+    <rect width="130" height="6" rx="3" fill="#2563eb" />
+    <text x="65" y="36" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">ingester</text>
+    <text x="65" y="56" text-anchor="middle" font-size="11" fill="#64748b">chunk &amp; sync</text>
+  </g>
+
+  
+  <g transform="translate(628, 160)" filter="url(#card-shadow)">
+    <rect width="138" height="96" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+    <rect width="138" height="6" rx="3" fill="#1d4ed8" />
+    <text x="69" y="35" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">pgvector</text>
+    <text x="69" y="56" text-anchor="middle" font-size="11.5" fill="#475569">chunks +</text>
+    <text x="69" y="72" text-anchor="middle" font-size="11.5" fill="#475569">vectors</text>
+  </g>
+
+  
+  <g transform="translate(866, 154)" filter="url(#card-shadow)">
+    <rect width="142" height="108" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+    <rect width="142" height="6" rx="3" fill="#059669" />
+    <text x="71" y="32" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a">rag-api</text>
+    <text x="71" y="50" text-anchor="middle" font-size="12" font-weight="600" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8765</text>
+    <text x="71" y="71" text-anchor="middle" font-size="10.5" fill="#475569">OpenAI-compatible,</text>
+    <text x="71" y="86" text-anchor="middle" font-size="10.5" fill="#475569">hybrid search</text>
+  </g>
+
+  
+  <g transform="translate(1060, 158)" filter="url(#card-shadow)">
+    <rect width="136" height="100" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+    <rect width="136" height="6" rx="3" fill="#10b981" />
+    <text x="68" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Open WebUI</text>
+    <text x="68" y="50" text-anchor="middle" font-size="12" font-weight="600" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:3000</text>
+    <rect x="10" y="62" width="116" height="24" rx="6" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1" />
+    <text x="68" y="78" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">"homelab-rag"</text>
+  </g>
+
+  
+  <g transform="translate(88, 438)" filter="url(#card-shadow)">
+    <rect width="192" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
+    <rect width="192" height="6" rx="3" fill="#8b5cf6" />
+    <text x="96" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">embed-gemma:300m</text>
+    <text x="96" y="55" text-anchor="middle" font-size="11" fill="#6d28d9">Embedding Model</text>
+  </g>
+
+  
+  <g transform="translate(608, 356)" filter="url(#card-shadow)">
+    <rect width="174" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
+    <rect width="174" height="6" rx="3" fill="#7c3aed" />
+    <text x="87" y="33" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">inference server</text>
+    <text x="87" y="54" text-anchor="middle" font-size="12" font-weight="600" fill="#7c3aed" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:4000/v1</text>
+  </g>
+
+  
+  <g transform="translate(990, 440)" filter="url(#card-shadow)">
+    <rect width="192" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
+    <rect width="192" height="6" rx="3" fill="#6d28d9" />
+    <text x="96" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Qwen3.8-Flash</text>
+    <text x="96" y="55" text-anchor="middle" font-size="11" fill="#6d28d9">Generation LLM</text>
+  </g>
+</svg>
