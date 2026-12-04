@@ -196,7 +196,7 @@ docker compose up -d
 Remove everything, including the index:
 
 ```bash
-docker compose down -v
+#BE CAREFUL# docker compose down -v
 ```
 
 Nothing in Nextcloud or Paperless-ngx is touched by any of this; the stack only reads from them.
