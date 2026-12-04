@@ -32,7 +32,9 @@ services:
       POSTGRES_DB: rag
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Use a path on the host instead of a named volume.
+      - /media/storage/homelab-rag/pgdata:/var/lib/postgresql/data
+      #- pgdata:/var/lib/postgresql/data
     shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
@@ -61,5 +63,6 @@ services:
       retries: 3
       start_period: 20s
 
-volumes:
-  pgdata:
+# Not needed if you use a host path for the database, but if you want to use a named volume instead, uncomment this and the pgdata volume above.
+#volumes:
+#  pgdata:
