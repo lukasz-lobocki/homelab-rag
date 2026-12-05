@@ -71,7 +71,7 @@ docker compose up -d
 | `NEXTCLOUD_USER` | none, required | User ID from the WebDAV address. |
 | `NEXTCLOUD_APP_PASSWORD` | none, required | App password of that user. |
 | `NEXTCLOUD_PATHS` | `/` | Comma-separated folders to index, with everything below them. |
-| `NEXTCLOUD_EXTENSIONS` | `.txt,.md,.markdown,.rst,.org,.pdf,.docx,.odt` | File types to index. |
+| `NEXTCLOUD_EXTENSIONS` | `.txt,.md,.markdown,.rst,.org,.pdf,.docx,.odt,.msg` | File types to index. |
 | `NEXTCLOUD_EXCLUDE` | empty | Comma-separated glob patterns matched against the full path. |
 | `NEXTCLOUD_MAX_FILE_MB` | `50` | Larger files are skipped. |
 | `NEXTCLOUD_FULL_SCAN` | `false` | `true` opens every folder on every sync instead of skipping unchanged ones. |
@@ -170,12 +170,15 @@ NEXTCLOUD_EXCLUDE=*/Archive/*,*/node_modules/*,*.draft.md
 Files and folders whose name starts with a dot (`.git`, `.obsidian`, `.trash`)
 are always ignored.
 
-Add file types. Anything that is not `.pdf`, `.docx` or `.odt` is read as plain text,
-so text formats can simply be added:
+Add file types. Anything that is not `.pdf`, `.docx`, `.odt` or `.msg` is read as plain
+text, so text formats can simply be added:
 
 ```ini
-NEXTCLOUD_EXTENSIONS=.txt,.md,.pdf,.docx,.odt,.tex,.csv,.log
+NEXTCLOUD_EXTENSIONS=.txt,.md,.pdf,.docx,.odt,.msg,.tex,.csv,.log
 ```
+
+If you set `NEXTCLOUD_EXTENSIONS` yourself, the list replaces the default, so keep
+every type you still want in it.
 
 Changes to these three settings take effect at the next sync: newly covered files
 are indexed and files that are no longer covered are removed from the index. If a
@@ -187,7 +190,40 @@ docker compose exec ingester python -m rag sync --source nextcloud --allow-mass-
 ```
 
 Not supported: scanned PDFs without a text layer (add them to Paperless-ngx, which
-runs OCR), legacy `.doc`, spreadsheets, presentations and images.
+runs OCR), legacy `.doc`, spreadsheets, presentations, images, and the mail formats
+`.eml` and `.pst`.
+
+### Outlook messages (`.msg`)
+
+The text of a `.msg` file is read with the [extract_msg](https://pypi.org/project/extract-msg/)
+package, which is installed in the image. For each new or changed message the
+ingester runs:
+
+```bash
+python -m extract_msg --dump-stdout <file>
+```
+
+and indexes what the command prints, which is the plain-text body of the message.
+
+- **Body only.** Subject, sender, recipients and date are not part of that output,
+  so they are searchable only where the body itself repeats them (as quoted replies
+  and signatures often do).
+- **Title.** The source list shows the file name. Outlook names a saved message
+  after its subject, so the title usually is the subject.
+- **Attachments.** Neither their names nor their contents are indexed. Save an
+  attachment to Nextcloud as its own file to make it searchable.
+- **Messages without a text body** are listed by `python -m rag skipped` with the
+  reason, as are files with the `.msg` extension that are not Outlook messages
+  and messages the command cannot read.
+- **Cost.** One short-lived process per new or changed message, stopped after
+  120 seconds. Unchanged messages are not read again.
+
+To check one message by hand:
+
+```bash
+docker compose cp ./example.msg ingester:/tmp/example.msg
+docker compose exec ingester python -m extract_msg --dump-stdout /tmp/example.msg
+```
 
 ## Models
 

@@ -173,7 +173,7 @@ class Settings:
                     ("." + e.lower().lstrip("."))
                     for e in _csv(
                         "NEXTCLOUD_EXTENSIONS",
-                        ".txt,.md,.markdown,.rst,.org,.pdf,.docx,.odt",
+                        ".txt,.md,.markdown,.rst,.org,.pdf,.docx,.odt,.msg",
                     )
                 }
             ),
