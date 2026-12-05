@@ -207,6 +207,10 @@ docker compose restart ingester rag-api
 docker compose up -d --build
 ```
 
+If you deploy the published image instead of building it (see
+[the implementation guide](1-implementation.md#the-published-image)), update with
+`docker compose pull && docker compose up -d`.
+
 **Stop and start**
 
 ```bash
