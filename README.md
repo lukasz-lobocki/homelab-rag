@@ -10,9 +10,7 @@
 
 # Homelab RAG
 
-Ask questions about your own documents in Open WebUI. Documents come from
-Nextcloud and Paperless-ngx, are indexed in PostgreSQL with pgvector, and are
-answered by the models on your local OpenAI-compatible server.
+Ask questions about your own documents in Open WebUI without duplicating your source files. Documents served by Nextcloud and Paperless-ngx are indexed in PostgreSQL with pgvector, and are answered by the models on your local OpenAI-compatible server.
 
 ## IKEA approach
 
