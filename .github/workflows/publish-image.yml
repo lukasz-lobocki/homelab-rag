@@ -141,6 +141,9 @@ jobs:
           subject-name: index.docker.io/${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+          # Storage records only exist for organisation-owned repositories and would
+          # need an extra permission; this repository belongs to a user.
+          create-storage-record: false
 
       - name: Write the run summary
         env:
