@@ -23,11 +23,63 @@ def extract_text(path: str, data: bytes) -> str:
             return _docx(data)
         if ext == ".odt":
             return _odt(data)
+        if ext == ".msg":
+            return _msg(data)
         return _plain(data)
     except ExtractError:
         raise
     except Exception as exc:  # parser libraries raise many different error types
         raise ExtractError(f"cannot read {ext or 'file'}: {type(exc).__name__}: {exc}") from exc
+
+
+_OLE2_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
+MSG_TIMEOUT_SECONDS = 120
+
+
+def _msg(data: bytes) -> str:
+    """Body of an Outlook message, as printed by `python -m extract_msg --dump-stdout <file>`.
+
+    The command prints the message's plain-text body and nothing else: subject,
+    sender, recipients, date and attachments are not part of the output.
+    """
+    import importlib.util
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    if not data.startswith(_OLE2_SIGNATURE):
+        raise ExtractError("not an Outlook .msg file")
+    if importlib.util.find_spec("extract_msg") is None:
+        raise ExtractError("the extract_msg package is not installed (pip install extract-msg)")
+
+    # The command reads from a path, so the download goes to a private temporary
+    # folder. The fixed name keeps characters of the original file name away from it.
+    with tempfile.TemporaryDirectory(prefix="rag-msg-") as folder:
+        path = os.path.join(folder, "message.msg")
+        with open(path, "wb") as handle:
+            handle.write(data)
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "extract_msg", "--dump-stdout", path],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                cwd=folder,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},  # UTF-8 output in any locale
+                timeout=MSG_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ExtractError(f"extract_msg did not finish within {MSG_TIMEOUT_SECONDS} seconds") from exc
+
+    if result.returncode != 0:
+        lines = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        reason = lines[-1].strip()[:300] if lines else f"exit code {result.returncode}"
+        raise ExtractError(f"extract_msg could not read the message: {reason}")
+    text = result.stdout.decode("utf-8", "replace")
+    if text.strip() in ("", "None"):  # a message without a body is printed as "None"
+        raise ExtractError("extract_msg found no text body in the message")
+    return text
 
 
 def _plain(data: bytes) -> str:

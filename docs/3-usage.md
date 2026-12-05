@@ -44,6 +44,9 @@ Limits to know about:
   incomplete; use the filters in Paperless-ngx for that kind of question.
 - A new or changed document becomes searchable after the next sync, up to
   15 minutes later (`SYNC_INTERVAL_MINUTES`).
+- Outlook `.msg` files in Nextcloud are searchable by their body text and listed
+  under their file name. Subject, sender, recipients, date and attachments are not
+  indexed ([details](2-configuration.md#outlook-messages-msg)).
 - Scanned PDFs stored only in Nextcloud have no text and are not searchable. Add
   them to Paperless-ngx, which runs OCR.
 
