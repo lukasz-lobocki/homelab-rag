@@ -3,7 +3,7 @@ name: homelab-rag
 # Shared definition of the two application containers (same image, different command).
 x-app: &app
   build: .
-  image: homelab-rag:1.0
+  image: homelab-rag:1.1
   restart: unless-stopped
   env_file: .env
   environment:
