@@ -20,9 +20,9 @@ This is more of a step-by-step assemby instruction than a hard to understand bla
 
 | Guide | What it covers |
 | --- | --- |
-| [1. Implementation](docs/1-implementation.md) | Deploying the stack step by step, first sync, smoke tests |
-| [2. Configuration](docs/2-configuration.md) | Every setting, Open WebUI setup, tuning, network and security |
-| [3. Usage](docs/3-usage.md) | Asking questions, how sync and deduplication behave, commands, maintenance, troubleshooting |
+| [Implementation](docs/1-implementation.md) | Deploying the stack step by step, first sync, smoke tests |
+| [Configuration](docs/2-configuration.md) | Every setting, Open WebUI setup, tuning, network and security |
+| [Usage](docs/3-usage.md) | Asking questions, how sync and deduplication behave, commands, maintenance, troubleshooting |
 
 ## Quick start
 
