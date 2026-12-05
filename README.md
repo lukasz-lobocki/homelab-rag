@@ -78,6 +78,7 @@ rag/
   chat.py               RAG chat flow (query rewrite, prompt, streaming)
   api.py                OpenAI-compatible HTTP API
 docs/                   the three guides
+.github/workflows/      publish-ghcr.yml pushes the image to ghcr.io on request
 ```
 
 ## References

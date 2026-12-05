@@ -1,0 +1,182 @@
+# Publishes the application image to GitHub's Container Registry:
+# ghcr.io/lukasz-lobocki/homelab-rag
+#
+# Follows
+# https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#pushing-container-images
+#
+# Unlike a registry outside GitHub, this needs no repository secrets: the GITHUB_TOKEN
+# that Actions creates for every run may push images for the repository holding this
+# workflow, provided the job has the `packages: write` permission below. Publishing from
+# a workflow is also what connects the package to this repository automatically, and a
+# newly created package inherits this repository's visibility (public).
+#
+# Actions are pinned to full commit SHAs as GitHub recommends; the comment next to each
+# `uses:` says which release that SHA is. To update, look up the tag's commit and change
+# both the SHA and the comment.
+
+name: Publish image to ghcr.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Version to publish, e.g. "1.2" or "1.2-rc1". Leave empty to use the version
+          written in docker-compose.yml (the "image: homelab-rag:<version>" line), so a
+          manual run publishes what people deploy with.
+        required: false
+        default: ""
+      latest:
+        description: "Also move the :latest tag to this image"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+# Two publishes at once would race for the same tag, so let a queued run wait rather than
+# cancelling either of them.
+concurrency:
+  group: publish-ghcr
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  push_to_registry:
+    name: Push image to ghcr.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # push the image with GITHUB_TOKEN
+      id-token: write # sign the artifact attestation
+      attestations: write # store the attestation
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the image name and version
+        id: naming
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          # The registry only accepts lower-case path elements, and an account name can
+          # contain capitals.
+          name="$(printf '%s/%s' "$REGISTRY" "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          version="${INPUT_VERSION}"
+          if [ -z "$version" ]; then
+            # Fall back to the version the compose file declares, so the tag matches what
+            # people deploy with.
+            version="$(grep -Eo 'homelab-rag:[0-9]+(\.[0-9]+)*' docker-compose.yml | head -n 1 | cut -d: -f2)"
+            if [ -z "$version" ]; then
+              echo "::error::No version given, and no 'image: homelab-rag:<version>' line in docker-compose.yml."
+              exit 1
+            fi
+          fi
+          version="${version#v}"
+          # A version is digits and dots, optionally followed by a pre-release part such
+          # as "-rc1". Docker tags allow [A-Za-z0-9._-] and must not be empty.
+          if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[A-Za-z0-9._-]+)?$'; then
+            echo "::error::'$version' is not a usable version (expected 1.2, 1.2.3 or 1.2.3-rc1)."
+            exit 1
+          fi
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.naming.outputs.name }}
+          tags: |
+            type=raw,value=${{ steps.naming.outputs.version }}
+            type=raw,value=latest,enable=${{ inputs.latest }}
+          # Also sets org.opencontainers.image.{source,revision,version} and the license
+          # label. The source label is what ties the package page back to this repository
+          # even for an image pushed from the command line instead of a workflow.
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push Docker image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          # What docker-compose.yml runs. Add linux/arm64 here if you deploy to a Pi.
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the published image
+        env:
+          IMAGE: ${{ steps.naming.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # Pull by digest, not by tag, so what is checked is exactly what was pushed.
+          image="${IMAGE}@${DIGEST}"
+          docker pull --quiet "$image"
+          # The CLI must parse without a database reachable (--help does not import the
+          # DB driver), and every module must import inside the image.
+          docker run --rm --entrypoint python "$image" -m rag --help > /dev/null
+          docker run --rm --entrypoint python "$image" -c \
+            "import rag.api, rag.chat, rag.db, rag.extract, rag.llm, rag.retrieval, rag.sync; print('imports ok')"
+          echo "Verified $image"
+
+      - name: Generate artifact attestation
+        # Optional supply-chain extra: the image is already pushed at this point, so a
+        # registry refusing the attestation must not fail the publish.
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.naming.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          # Storage records only exist for organisation-owned repositories and would need
+          # an extra permission; this repository belongs to a user.
+          create-storage-record: false
+
+      - name: Write the run summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          VERSION: ${{ steps.naming.outputs.version }}
+          LATEST: ${{ inputs.latest }}
+        run: |
+          set -euo pipefail
+          repository="${TAGS%%:*}"
+          {
+            echo "### Published to the GitHub Container Registry"
+            echo
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo
+            echo "Digest: \`${{ steps.push.outputs.digest }}\`"
+            echo
+            echo "To deploy this image, replace the \`build:\` and \`image:\` lines in the"
+            echo "\`x-app: &app\` block of \`docker-compose.yml\` with:"
+            echo
+            echo '```yaml'
+            echo "  image: ${repository}:${VERSION}"
+            echo '```'
+            if [ "$LATEST" != "true" ]; then
+              echo
+              echo ":latest was left pointing where it was."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
