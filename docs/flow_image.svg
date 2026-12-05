@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 580" width="100%" height="100%" font-family="ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 600" width="100%" height="100%" font-family="ui-sans-serif, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif">
   <defs>
     
     <filter id="card-shadow" x="-6%" y="-6%" width="114%" height="118%">
@@ -34,7 +34,7 @@
   <rect x="32" y="84" width="1176" height="226" rx="12" fill="none" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 5" />
   <text x="48" y="104" font-size="10.5" font-weight="700" fill="#94a3b8" letter-spacing="0.8">INGESTION, STORAGE &amp; APPLICATION LAYER</text>
 
-  <rect x="32" y="328" width="1176" height="224" rx="12" fill="none" stroke="#c4b5fd" stroke-width="1.2" stroke-dasharray="5 5" />
+  <rect x="32" y="328" width="1176" height="248" rx="12" fill="none" stroke="#c4b5fd" stroke-width="1.2" stroke-dasharray="5 5" />
   <text x="48" y="348" font-size="10.5" font-weight="700" fill="#8b5cf6" letter-spacing="0.8">LOCAL MODEL INFERENCE LAYER</text>
 
   
@@ -49,7 +49,7 @@
   <line x1="538" y1="208" x2="624" y2="208" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow-blue)" />
 
   
-  <path d="M 472 248 L 472 466 Q 472 484 454 484 L 284 484" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
+  <line x1="473" y1="252" x2="473" y2="472" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
 
   
   <line x1="766" y1="208" x2="862" y2="208" stroke="#059669" stroke-width="2.2" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)" />
@@ -58,13 +58,13 @@
   <line x1="1008" y1="208" x2="1056" y2="208" stroke="#059669" stroke-width="2.2" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)" />
 
   
-  <path d="M 935 256 L 935 376 Q 935 394 917 394 L 786 394" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
+  <line x1="937" y1="266" x2="937" y2="352" stroke="#7c3aed" stroke-width="2.2" marker-start="url(#arrow-violet)" marker-end="url(#arrow-violet)" />
 
   
-  <path d="M 604 394 L 516 394 Q 500 394 500 410 L 500 448 Q 500 464 484 464 L 284 464" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-violet)" />
+  <path d="M 850 394 L 542 394 Q 526 394 526 410 L 526 472" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-violet)" />
 
   
-  <path d="M 786 394 L 1068 394 Q 1086 394 1086 412 L 1086 436" fill="none" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrow-violet)" />
+  <line x1="937" y1="432" x2="937" y2="472" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrow-violet)" />
 
   
 
@@ -93,27 +93,27 @@
   </g>
 
   
-  <g transform="translate(306, 492)">
-    <rect width="152" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
-    <text x="76" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">chunk embeddings</text>
+  <g transform="translate(316, 398)">
+    <rect width="144" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="72" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">chunk embeddings</text>
   </g>
 
   
-  <g transform="translate(316, 434)">
+  <g transform="translate(536, 412)">
     <rect width="142" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
     <text x="71" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">query embedding</text>
   </g>
 
   
-  <g transform="translate(804, 364)">
-    <rect width="118" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
-    <text x="59" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">/v1/embeddings + chat</text>
+  <g transform="translate(946, 298)">
+    <rect width="124" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="62" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">/v1/embeddings + chat</text>
   </g>
 
   
-  <g transform="translate(874, 402)">
-    <rect width="150" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
-    <text x="75" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">context + prompt</text>
+  <g transform="translate(946, 441)">
+    <rect width="124" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1" />
+    <text x="62" y="15" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6d28d9">context + prompt</text>
   </g>
 
   
@@ -172,7 +172,7 @@
   </g>
 
   
-  <g transform="translate(88, 438)" filter="url(#card-shadow)">
+  <g transform="translate(377, 476)" filter="url(#card-shadow)">
     <rect width="192" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
     <rect width="192" height="6" rx="3" fill="#8b5cf6" />
     <text x="96" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">embed-gemma:300m</text>
@@ -180,7 +180,7 @@
   </g>
 
   
-  <g transform="translate(608, 356)" filter="url(#card-shadow)">
+  <g transform="translate(850, 356)" filter="url(#card-shadow)">
     <rect width="174" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
     <rect width="174" height="6" rx="3" fill="#7c3aed" />
     <text x="87" y="33" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">inference server</text>
@@ -188,7 +188,7 @@
   </g>
 
   
-  <g transform="translate(990, 440)" filter="url(#card-shadow)">
+  <g transform="translate(841, 476)" filter="url(#card-shadow)">
     <rect width="192" height="76" rx="10" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
     <rect width="192" height="6" rx="3" fill="#6d28d9" />
     <text x="96" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Qwen3.8-Flash</text>

@@ -2,6 +2,10 @@
     <img src="https://upload.wikimedia.org/wikipedia/commons/6/6c/EU-LABEL_AI_GENERATED_black_transparent.svg" alt="Repo is AI Modified" width="150">
 </div>
 
+<div align="center">
+    ...but you know how it works
+</div>
+
 ---
 
 # Homelab RAG
@@ -10,11 +14,9 @@ Ask questions about your own documents in Open WebUI. Documents come from
 Nextcloud and Paperless-ngx, are indexed in PostgreSQL with pgvector, and are
 answered by the models on your local OpenAI-compatible server.
 
-![image](docs/flow_image.svg)
+## IKEA approach
 
-This stack adds three containers: `pgvector`, `ingester` and `rag-api`. Nextcloud,
-Paperless-ngx, the inference server and Open WebUI stay as they are; the stack only
-reads from the first two.
+This is more of a step-by-step assemby instruction than a black box that is hard to understand. All required parts and tools included.
 
 ## Quick start
 
@@ -30,6 +32,12 @@ docker compose exec ingester python -m rag ask "What is in my documents about ..
 Then, in Open WebUI: **Admin Panel > Settings > Connections > Manage OpenAI API
 Connections > Add Connection**, URL `http://dock.lan:8765/v1`, and pick the model
 `homelab-rag` in a new chat.
+
+![image](docs/flow_image.svg)
+
+This stack adds three containers: `pgvector`, `ingester` and `rag-api`. Nextcloud,
+Paperless-ngx, the inference server and Open WebUI stay as they are; the stack only
+reads from the first two.
 
 ## Guides
 
