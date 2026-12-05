@@ -1,0 +1,157 @@
+# Publishes the application image to https://hub.docker.com/r/lukaszlobocki/homelab-rag
+#
+# Follows https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
+# (docker/login-action + docker/metadata-action + docker/build-push-action).
+#
+# Needs two repository secrets: DOCKER_USERNAME ("lukaszlobocki") and DOCKER_PASSWORD
+# (a Docker Hub *access token*, not the account password). See "The published image"
+# in docs/1-implementation.md.
+#
+# Actions are pinned to full commit SHAs as GitHub recommends; the version comment
+# next to each `uses:` says which release that SHA is. To update, look up the tag's
+# commit and change both the SHA and the comment.
+
+name: Publish Docker image
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      suffix:
+        description: >-
+          Extra suffix for the image tag, e.g. "-rc1", to publish without moving
+          :latest. Leave empty for a normal publish.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: lukaszlobocki/homelab-rag
+
+jobs:
+  push_to_registry:
+    name: Push Docker image to Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the version to publish
+        id: ver
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          SUFFIX: ${{ github.event.inputs.suffix }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "release" ]; then
+            version="$REF"
+          else
+            # A manual run publishes whatever version docker-compose.yml declares,
+            # so the tag always matches the compose file people deploy with.
+            version="$(grep -Eo 'homelab-rag:[0-9]+(\.[0-9]+)*' docker-compose.yml | head -n 1 | cut -d: -f2)"
+            if [ -z "$version" ]; then
+              echo "::error::Could not read a version from an 'image: ...homelab-rag:<version>' line in docker-compose.yml."
+              exit 1
+            fi
+          fi
+          version="${version#v}"
+          # A version is digits and dots, optionally followed by a pre-release part
+          # such as "-rc1". Docker tags allow [A-Za-z0-9._-] and must not be empty.
+          if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[A-Za-z0-9._-]+)?$'; then
+            echo "::error::'$version' is not a usable version (expected 1.2, 1.2.3 or 1.2.3-rc1)."
+            exit 1
+          fi
+          # The suffix becomes part of the tag, so keep it to what a registry accepts.
+          if ! printf '%s\n' "$SUFFIX" | grep -Eq '^[-A-Za-z0-9._-]*$'; then
+            echo "::error::'$SUFFIX' contains characters that are not allowed in an image tag."
+            exit 1
+          fi
+          echo "version=${version}${SUFFIX}" >> "$GITHUB_OUTPUT"
+          # :latest tracks stable releases only. A pre-release tag, or any manually
+          # triggered build, leaves it where it is; otherwise running the workflow from
+          # a branch could silently redefine what "latest" means for everyone.
+          case "$version" in
+            *-*) stable=no ;;
+            *) stable=yes ;;
+          esac
+          if [ "$EVENT" = "release" ] && [ -z "$SUFFIX" ] && [ "$stable" = "yes" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ steps.ver.outputs.version }}
+            type=raw,value=latest,enable=${{ steps.ver.outputs.latest }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push Docker image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the published image
+        run: |
+          set -euo pipefail
+          image="docker.io/${IMAGE}@${{ steps.push.outputs.digest }}"
+          docker pull --quiet "$image"
+          # The CLI must at least parse without a database reachable (--help does not
+          # import the DB driver), and every module must import inside the image.
+          docker run --rm --entrypoint python "$image" -m rag --help > /dev/null
+          docker run --rm --entrypoint python "$image" -c \
+            "import rag.api, rag.chat, rag.db, rag.extract, rag.llm, rag.retrieval, rag.sync; print('imports ok')"
+          echo "Verified $image"
+
+      - name: Generate artifact attestation
+        # Optional supply-chain extra: the image is already pushed at this point, so a
+        # registry refusing the attestation must not fail the release.
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Write the run summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Published to Docker Hub"
+            echo
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo
+            echo "Digest: \`${{ steps.push.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

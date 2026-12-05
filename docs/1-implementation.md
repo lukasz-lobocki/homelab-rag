@@ -9,7 +9,7 @@ your documents.
 | Container | Image | Role |
 | --- | --- | --- |
 | `pgvector` | `pgvector/pgvector:pg17` | PostgreSQL 17 with the pgvector extension. Stores text chunks, their vectors and the sync state. |
-| `ingester` | built from this folder | Every 15 minutes reads Paperless-ngx and Nextcloud, embeds what is new or changed, removes what was deleted. |
+| `ingester` | built from this folder, or pulled from Docker Hub | Every 15 minutes reads Paperless-ngx and Nextcloud, embeds what is new or changed, removes what was deleted. |
 | `rag-api` | same image | OpenAI-compatible endpoint on port 8765. For each question it searches the database and has the chat model answer from what it found. |
 
 Existing services, used as they are:
@@ -113,6 +113,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
+If you would rather download the ready-made image than build it, see
+[The published image](#the-published-image) below; everything after this step is the same.
+
 After about half a minute `pgvector` and `rag-api` show `healthy` and `ingester`
 shows `running`. The database tables are created automatically on first start.
 
@@ -179,12 +182,85 @@ Step 5 keeps Open WebUI's background jobs (chat titles, tags, follow-up
 suggestions) on the plain chat model, so they do not search your documents.
 The [configuration guide](2-configuration.md#open-webui) has the details.
 
+## The published image
+
+You do not have to build the image yourself. Every GitHub Release of this repository also
+publishes the same image to Docker Hub as `lukaszlobocki/homelab-rag`, so a server can pull
+it instead of carrying the source tree and a build toolchain.
+
+### One-time setup on GitHub
+
+The publishing workflow ([`.github/workflows/publish-image.yml`](../.github/workflows/publish-image.yml))
+needs permission to push to your Docker Hub namespace. Repository → Settings → Secrets and
+variables → Actions → New repository secret, twice:
+
+| Secret | Value |
+|---|---|
+| `DOCKER_USERNAME` | your Docker Hub username (`lukaszlobocki`) |
+| `DOCKER_PASSWORD` | an **access token**, not your password |
+
+Create the token at hub.docker.com → Account Settings → Security → New access token with
+*Read, Write* permissions. Keep it out of the repository: a secret is only read by the
+workflow at run time, and if you later change your Docker Hub password the token keeps
+working.
+
+### Publishing
+
+| What you do | Tags that appear on Docker Hub |
+|---|---|
+| Publish a GitHub Release whose tag is a version, e.g. `1.2` or `v1.2.3` | `<version>` and `latest` (a leading `v` is dropped) |
+| Publish a Release tagged as a pre-release, e.g. `1.2-rc1` | `<version>` only — `latest` keeps pointing at the previous stable release |
+| Actions → *Publish Docker image* → **Run workflow**, optionally with a suffix such as `-rc1` | the version written in `docker-compose.yml` (`image: homelab-rag:1.1`), plus the suffix; never `latest` |
+
+A tag has to start with numbers, otherwise the run stops with an explanation instead of
+guessing. Only a published Release moves `latest`: a manual run from a branch does not, so
+trying out the workflow cannot redefine what `latest` means for everyone.
+
+The workflow builds for `linux/amd64` only, which is what the compose file runs; add other
+architectures to the `platforms:` input of the *Build and push* step if you need them. After
+pushing, it starts the image it just published and checks that `python -m rag --help` works,
+so a broken build cannot masquerade as a good `latest`. Watch a run with:
+
+```bash
+gh run list --workflow=publish-image.yml
+gh run watch          # follows the most recent run
+```
+
+If the repository is private, the last step (the artifact attestation) cannot be uploaded.
+The image itself is still pushed, and the run does not fail because of it.
+
+### Running the published image instead of building
+
+In `docker-compose.yml`, inside the `x-app: &app` block at the top, delete the `build: .`
+line and the local `image:` line, and uncomment the one below them:
+
+```yaml
+  image: docker.io/lukaszlobocki/homelab-rag:1.1
+```
+
+Then pull and restart:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Both services share that definition, so this changes both at once. Put the two lines back to
+go back to building locally. Note that `docker compose up -d --build` fails once no `build:`
+instruction is left, and that pulling requires that version tag to exist on Docker Hub.
+
 ## Updating and removing
 
 Update after changing code or `requirements.txt`:
 
 ```bash
 docker compose up -d --build
+```
+
+Update to a version someone published to Docker Hub:
+
+```bash
+docker compose pull && docker compose up -d
 ```
 
 Apply a changed `.env`:

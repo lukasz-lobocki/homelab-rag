@@ -78,6 +78,7 @@ rag/
   chat.py               RAG chat flow (query rewrite, prompt, streaming)
   api.py                OpenAI-compatible HTTP API
 docs/                   the three guides
+.github/workflows/      publish-image.yml pushes the image to Docker Hub on release
 ```
 
 ## References
