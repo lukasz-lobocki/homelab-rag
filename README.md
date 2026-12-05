@@ -16,7 +16,7 @@ answered by the models on your local OpenAI-compatible server.
 
 ## IKEA approach
 
-This is more of a step-by-step assemby instruction than a hard to understand black box. All required parts and tools included.
+This is more of a step-by-step assemby instruction than opaque black box. All required parts and tools included.
 
 | Guide | What it covers |
 | --- | --- |
