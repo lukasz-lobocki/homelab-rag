@@ -16,7 +16,13 @@ answered by the models on your local OpenAI-compatible server.
 
 ## IKEA approach
 
-This is more of a step-by-step assemby instruction than a black box that is hard to understand. All required parts and tools included.
+This is more of a step-by-step assemby instruction than a hard to understand black box. All required parts and tools included.
+
+| Guide | What it covers |
+| --- | --- |
+| [1. Implementation](docs/1-implementation.md) | Deploying the stack step by step, first sync, smoke tests |
+| [2. Configuration](docs/2-configuration.md) | Every setting, Open WebUI setup, tuning, network and security |
+| [3. Usage](docs/3-usage.md) | Asking questions, how sync and deduplication behave, commands, maintenance, troubleshooting |
 
 ## Quick start
 
@@ -38,14 +44,6 @@ Connections > Add Connection**, URL `http://dock.lan:8765/v1`, and pick the mode
 This stack adds three containers: `pgvector`, `ingester` and `rag-api`. Nextcloud,
 Paperless-ngx, the inference server and Open WebUI stay as they are; the stack only
 reads from the first two.
-
-## Guides
-
-| Guide | What it covers |
-| --- | --- |
-| [1. Implementation](docs/1-implementation.md) | Deploying the stack step by step, first sync, smoke tests |
-| [2. Configuration](docs/2-configuration.md) | Every setting, Open WebUI setup, tuning, network and security |
-| [3. Usage](docs/3-usage.md) | Asking questions, how sync and deduplication behave, commands, maintenance, troubleshooting |
 
 ## No duplicates
 
