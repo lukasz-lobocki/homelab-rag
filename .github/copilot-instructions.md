@@ -23,16 +23,17 @@ docker compose down -v           # remove everything including the index
 ```
 
 Everything runtime-facing goes through one CLI, `python -m rag <command>`
-([rag/__main__.py](../rag/__main__.py)). Inside Docker the image's `ENTRYPOINT` is
-`python -m rag`, so `docker compose exec ingester <command>` is the same thing:
+([rag/__main__.py](../rag/__main__.py)). The image's `ENTRYPOINT` is `python -m rag`, but
+only `docker compose run` applies it — `exec` runs its arguments directly, so after `exec`
+the command has to be spelled out (as all three guides do):
 
 ```bash
-docker compose exec ingester status
-docker compose exec ingester sync --source nextcloud --force --allow-mass-delete
-docker compose exec ingester search "query" -k 10   # retrieval only, no chat model
-docker compose exec ingester ask "question"         # full round trip
-docker compose exec ingester skipped | retry-skipped
-docker compose run --rm ingester reset --yes        # delete the index
+docker compose exec ingester python -m rag status
+docker compose exec ingester python -m rag sync --source nextcloud --force --allow-mass-delete
+docker compose exec ingester python -m rag search "query" -k 10   # retrieval only, no chat model
+docker compose exec ingester python -m rag ask "question"         # full round trip
+docker compose exec ingester python -m rag skipped | retry-skipped
+docker compose run --rm ingester reset --yes                      # delete the index
 ```
 
 `search` and `status` are the closest thing to a smoke test: `search` exercises embedding,
