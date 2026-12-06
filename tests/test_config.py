@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from rag import __version__
 from rag.config import DEFAULT_SYSTEM_PROMPT, ConfigError, Settings
 
 
@@ -16,6 +17,7 @@ def test_defaults_match_the_shipped_configuration(settings):
     assert settings.embed_model == "embed-gemma:300m"
     assert settings.embed_dim == 768
     assert settings.chat_model == "Qwen3.8-Flash"
+    assert settings.llm_user_agent == f"homelab-rag/{__version__}"
     assert settings.rag_model_name == "homelab-rag"
     assert settings.top_k == 8
     assert settings.candidates == 40

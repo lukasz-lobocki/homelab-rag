@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 import requests
 
+from rag import __version__
 from rag.llm import LLM, LLMError, vector_literal
 from tests.doubles import FakeHTTP, FakeResponse
 
@@ -48,6 +49,30 @@ def test_requests_carry_the_bearer_token(make_settings):
 def test_no_key_means_no_authorization_header(make_settings):
     llm = LLM(make_settings())
     assert "Authorization" not in llm.http.headers
+
+
+def test_every_request_carries_a_user_agent(make_settings):
+    """Set on the session, so embeddings and chat alike carry it without repeating it."""
+    settings = make_settings(LLM_USER_AGENT="my-rag/2.0", EMBED_DIM="8")
+    llm = LLM(settings)
+    assert llm.http.headers["User-Agent"] == "my-rag/2.0"
+
+    http = FakeHTTP(FakeResponse(200, {"data": [{"index": 0, "embedding": [0.0] * 8}]}))
+    llm.http = http
+    assert llm.embed_query("x") == [0.0] * 8
+    assert "User-Agent" not in http.calls[0].headers, "the session header must not be duplicated per call"
+
+
+def test_the_role_labels_which_container_called(make_settings):
+    settings = make_settings(LLM_USER_AGENT="my-rag/2.0")
+    assert LLM(settings).http.headers["User-Agent"] == "my-rag/2.0"
+    assert LLM(settings, "ingester").http.headers["User-Agent"] == "my-rag/2.0 (ingester)"
+    assert LLM(settings, "api").http.headers["User-Agent"] == "my-rag/2.0 (api)"
+
+
+def test_the_default_user_agent_names_the_app_and_version(settings):
+    assert settings.llm_user_agent == f"homelab-rag/{__version__}"
+    assert LLM(settings).http.headers["User-Agent"] == f"homelab-rag/{__version__}"
 
 
 def test_a_connection_error_is_retried_then_succeeds(make_settings, monkeypatch):

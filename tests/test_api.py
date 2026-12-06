@@ -77,7 +77,7 @@ class Holder:
         self.db = db or ApiDatabase(settings)
         self.llm = llm or ApiLLM()
         self._monkeypatch.setattr(api_module, "Database", lambda s: self.db)
-        self._monkeypatch.setattr(api_module, "LLM", lambda s: self.llm)
+        self._monkeypatch.setattr(api_module, "LLM", lambda s, role="": self.llm)
         return self
 
 

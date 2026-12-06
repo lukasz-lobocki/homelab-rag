@@ -25,10 +25,13 @@ def vector_literal(vector: list[float]) -> str:
 
 
 class LLM:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, role: str = ""):
+        """`role` labels the caller in the User-Agent ("ingester", "api"), so the
+        inference server's logs can tell a sync's embeddings from a question."""
         self.s = settings
         self.base = settings.openai_base_url
         self.http = requests.Session()
+        self.http.headers["User-Agent"] = settings.llm_user_agent + (f" ({role})" if role else "")
         if settings.openai_api_key:
             self.http.headers["Authorization"] = f"Bearer {settings.openai_api_key}"
 

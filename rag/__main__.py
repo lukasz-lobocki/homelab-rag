@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
                 from .llm import LLM
                 from .retrieval import retrieve
 
-                llm = LLM(settings)
+                llm = LLM(settings, "cli")
                 if args.command == "search":
                     sources = retrieve(settings, db, llm, args.query, args.k)
                     for source in sources:
