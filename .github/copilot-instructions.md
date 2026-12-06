@@ -11,8 +11,21 @@ for behaviour, every setting, and the troubleshooting table.
 
 ## Commands
 
-There is no test suite, linter, formatter or CI configuration in this repository. Do not
-invent one unless asked.
+There is no test suite, linter or formatter in this repository, and no pipeline that runs
+on push or pull request. Do not invent any of them unless asked. The one workflow,
+[.github/workflows/publish-ghcr.yml](../.github/workflows/publish-ghcr.yml), is manual
+(`workflow_dispatch`) and only publishes the image; see [Releasing](#releasing).
+
+The only automated check in the repository is that workflow's smoke test, and it runs on
+the host too:
+
+```bash
+.venv/bin/python -m rag --help
+.venv/bin/python -c "import rag.api, rag.chat, rag.db, rag.extract, rag.llm, rag.retrieval, rag.sync"
+```
+
+Neither needs the database, so they are safe to run after any change. They prove the CLI
+parses and every module imports — nothing more.
 
 ```bash
 docker compose up -d --build     # build + deploy; the only real build step
@@ -150,6 +163,16 @@ Streaming relays upstream SSE chunks and injects the source list before the fina
 - Source clients (`PaperlessClient`, `NextcloudClient`) are plain classes with `close()`,
   constructed per sync. There is no plugin registry or abstract base class — a third source
   would be a new module in `rag/sources/` plus a job entry in `Syncer.run()`.
+
+## Releasing
+
+The version in the `x-app: &app` block of [docker-compose.yml](../docker-compose.yml)
+(`image: homelab-rag:1.1`) *is* the release version: the publish workflow uses it as the
+tag when its `version` input is left empty. Bumping a release means editing that line, the
+commented `ghcr.io/...` line under it, and the two places in
+[docs/1-implementation.md](../docs/1-implementation.md) that quote the version. The
+workflow builds `linux/amd64` only and pushes with the run's `GITHUB_TOKEN`, so there are
+no repository secrets to configure.
 
 ## Changing behaviour
 
