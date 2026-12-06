@@ -1,12 +1,6 @@
 <div align="center">
-    <img src="https://upload.wikimedia.org/wikipedia/commons/6/6c/EU-LABEL_AI_GENERATED_black_transparent.svg" alt="Repo is AI Modified" width="150">
+    <img src="https://img.shields.io/badge/AI--coded-Human--reviewed-blue?style=for-the-badge" alt="This repo used AI">
 </div>
-
-<div align="center">
-    ...but you know how it works
-</div>
-
----
 
 # Homelab RAG
 
