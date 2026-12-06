@@ -1,0 +1,5 @@
+# Development-only dependencies; the container image installs requirements.txt only.
+#   .venv/bin/pip install -r requirements-dev.txt
+#   .venv/bin/python -m pytest
+pytest>=9,<10
+httpx>=0.28,<1  # needed by Starlette's TestClient for tests/test_api.py

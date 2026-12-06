@@ -58,6 +58,7 @@ docker-compose.yml      the three services
 .env.example            settings template (copy to .env)
 Dockerfile              one image for ingester and rag-api
 requirements.txt
+requirements-dev.txt    pytest + httpx, for the unit tests only (not in the image)
 rag/
   __main__.py           command line: loop, sync, serve, status, search, ask, skipped, retry-skipped, reset
   config.py             settings from environment variables
@@ -72,6 +73,7 @@ rag/
   chat.py               RAG chat flow (query rewrite, prompt, streaming)
   api.py                OpenAI-compatible HTTP API
 docs/                   the three guides
+tests/                  unit tests (see requirements-dev.txt); no database or server needed
 .github/workflows/      publish-ghcr.yml pushes the image to ghcr.io on request
 ```
 
