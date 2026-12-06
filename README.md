@@ -79,5 +79,6 @@ docs/                   the three guides
 
 - [EmbeddingGemma model card](https://huggingface.co/google/embeddinggemma-300m): 768 dimensions, 2048-token input, query and document prompt formats
 - [Paperless-ngx REST API](https://docs.paperless-ngx.com/api)
+- [Nextcloud WebDAV](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
 - [Open WebUI: OpenAI-compatible connections](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible) and [task models](https://docs.openwebui.com/features/administration/task-models)
 - [Qwen3.8-Flash-Next model card](https://huggingface.co/Qwen/Qwen3.8-Flash-Next): thinking mode switches
