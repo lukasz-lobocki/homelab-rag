@@ -7,6 +7,8 @@ import os
 import re
 from dataclasses import dataclass
 
+from . import __version__
+
 DEFAULT_SYSTEM_PROMPT = (
     "You are a personal document assistant. Answer the question using only the "
     "numbered document excerpts given in the user's message. Cite the documents "
@@ -95,6 +97,7 @@ class Settings:
     chat_extra_body: dict
     rewrite_extra_body: dict
     llm_timeout: int
+    llm_user_agent: str
     # paperless-ngx
     paperless_enabled: bool
     paperless_url: str
@@ -156,6 +159,7 @@ class Settings:
             chat_extra_body=_json("CHAT_EXTRA_BODY"),
             rewrite_extra_body=_json("REWRITE_EXTRA_BODY"),
             llm_timeout=_int("LLM_TIMEOUT_SECONDS", 300),
+            llm_user_agent=_get("LLM_USER_AGENT", f"homelab-rag/{__version__}"),
             paperless_enabled=_bool("PAPERLESS_ENABLED", True),
             paperless_url=paperless_url,
             paperless_public_url=_get("PAPERLESS_PUBLIC_URL", paperless_url).rstrip("/"),

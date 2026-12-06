@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         wants_stream = bool(body.get("stream"))
 
         def work():
-            llm = LLM(settings)
+            llm = LLM(settings, "api")
             try:
                 with Database(settings) as db:
                     prepared = chat.prepare(body, db, llm)
@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
             return _error(400, "k must be a number")
 
         def work():
-            llm = LLM(settings)
+            llm = LLM(settings, "api")
             try:
                 with Database(settings) as db:
                     return retrieve(settings, db, llm, query, max(1, min(top_k, 50)))

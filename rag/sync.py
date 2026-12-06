@@ -352,7 +352,7 @@ def _title(path: str) -> str:
 
 def run_once(settings: Settings, **options) -> dict[str, Stats] | None:
     db = Database(settings).connect(wait_seconds=60)
-    llm = LLM(settings)
+    llm = LLM(settings, "ingester")
     try:
         db.init_schema()
         return Syncer(settings, db, llm).run(**options)

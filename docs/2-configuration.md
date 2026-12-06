@@ -40,6 +40,7 @@ Host, port, database and user (`pgvector`, `5432`, `rag`, `rag`) are fixed in `d
 | `CHAT_EXTRA_BODY` | empty | JSON object merged into every answer request. |
 | `REWRITE_EXTRA_BODY` | empty | JSON object merged into the query-rewrite request (follow-up questions only). |
 | `LLM_TIMEOUT_SECONDS` | `300` | Read timeout for inference requests. |
+| `LLM_USER_AGENT` | `homelab-rag/<version>` | Sent as `User-Agent` on every request to the inference server, with the container's role added in brackets: `(ingester)` while syncing, `(api)` while answering. Change it only if your server groups or filters requests by client. |
 
 `EMBED_MODEL`, `EMBED_DIM`, `EMBED_DOC_TEMPLATE` and `FTS_CONFIG` are built into the
 stored index. If you change one, both containers stop with a message that names the
