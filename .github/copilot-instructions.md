@@ -11,21 +11,39 @@ for behaviour, every setting, and the troubleshooting table.
 
 ## Commands
 
-There is no test suite, linter or formatter in this repository, and no pipeline that runs
-on push or pull request. Do not invent any of them unless asked. The one workflow,
+There is a unit test suite but no linter or formatter, and no pipeline that runs on push
+or pull request. Do not add a linter or CI unless asked. The one workflow,
 [.github/workflows/publish-ghcr.yml](../.github/workflows/publish-ghcr.yml), is manual
 (`workflow_dispatch`) and only publishes the image; see [Releasing](#releasing).
 
-The only automated check in the repository is that workflow's smoke test, and it runs on
-the host too:
+Run the tests with:
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt   # once; pytest + httpx, not in the image
+.venv/bin/python -m pytest                      # whole suite, under a second
+.venv/bin/python -m pytest tests/test_sync.py -q -k delete_guard
+```
+
+[tests/](../tests) covers everything that does not need PostgreSQL, Nextcloud,
+Paperless-ngx or the inference server: settings parsing, chunking, extraction, the two
+source clients, the sync decisions, retrieval formatting, the chat flow, the HTTP API and
+the CLI's exit codes. `tests/doubles.py` holds the stand-ins — a recording
+`requests.Session` (`FakeHTTP`) and an in-memory `Database` (`FakeDatabase`) — and
+`tests/conftest.py` gives every test an empty environment via the `clean_env`, `settings`
+and `make_settings` fixtures. Never make a test reach the network or a database; extend a
+double instead. Tests assert on behaviour the guides document (error wording, exit codes,
+status payloads), so when such text is deliberately changed, update the matching assertion
+rather than weakening it.
+
+Also run the workflow's smoke test after any change; it works on the host too:
 
 ```bash
 .venv/bin/python -m rag --help
 .venv/bin/python -c "import rag.api, rag.chat, rag.db, rag.extract, rag.llm, rag.retrieval, rag.sync"
 ```
 
-Neither needs the database, so they are safe to run after any change. They prove the CLI
-parses and every module imports — nothing more.
+Neither needs the database. They prove the CLI parses and every module imports — nothing
+more, which is why the suite above exists.
 
 ```bash
 docker compose up -d --build     # build + deploy; the only real build step
