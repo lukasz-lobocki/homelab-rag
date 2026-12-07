@@ -31,6 +31,7 @@ from .config import Settings
 from .db import Database, Item
 from .extract import ExtractError, extension, extract_text
 from .llm import LLM, vector_literal
+from .sources import source_url
 from .sources.nextcloud import Entry, NextcloudClient, TooLarge, WalkState
 from .sources.paperless import PaperlessClient
 
@@ -120,6 +121,19 @@ class Syncer:
 
     # ---- shared steps -------------------------------------------------------
 
+    def _where(self, source: str, source_id: str, name: str = "") -> str:
+        """How one item is named in the log: ``source name <address in the source>``.
+
+        Every line about a single file quotes its address, so a line in
+        `docker compose logs ingester` can be opened in a browser. It is the
+        same address the **Sources** list of an answer uses. A Nextcloud row
+        stored before file ids were recorded has no address to derive, so its
+        name stands alone.
+        """
+        url = source_url(self.s, source, source_id)
+        label = f"{source} {name or source_id}"
+        return f"{label} <{url}>" if url else label
+
     def _guarded(self, stats: Stats, label: str, func, *args) -> None:
         """Run one item; a failure is logged and retried on the next sync."""
         try:
@@ -149,14 +163,23 @@ class Syncer:
             link = "new"
             stats.new += 1
             stats.chunks += len(chunks)
-            log.info("%s %s: indexed %r (%d chunks)", item.source, item.source_id, item.title, len(chunks))
+            log.info(
+                "%s: indexed %r (%d chunks)",
+                self._where(item.source, item.source_id, item.path or ""),
+                item.title,
+                len(chunks),
+            )
         elif previous and previous["document_id"] == document_id:
             link = previous["link"] or "new"
             stats.refreshed += 1
         else:
             link = "same_text"
             stats.same_text += 1
-            log.info("%s %s: %r has the same text as an indexed document; linked", item.source, item.source_id, item.title)
+            log.info(
+                "%s: %r has the same text as an indexed document; linked",
+                self._where(item.source, item.source_id, item.path or ""),
+                item.title,
+            )
         self.db.upsert_location(item, document_id, "indexed", link, None, checksums)
         return document_id
 
@@ -202,7 +225,13 @@ class Syncer:
                     stats.unchanged += 1
                     continue
                 self._guarded(
-                    stats, f"paperless {document_id}", self._process_paperless, client, document_id, version, previous
+                    stats,
+                    self._where("paperless", document_id),
+                    self._process_paperless,
+                    client,
+                    document_id,
+                    version,
+                    previous,
                 )
             self._remove_missing(stats, "paperless", seen, [], allow_mass_delete)
             stats.complete = stats.errors == 0
@@ -235,13 +264,21 @@ class Syncer:
             try:
                 checksums = client.get_checksums(document_id)
             except RuntimeError as exc:  # the text is still indexed; only file matching is lost
-                log.warning("paperless %s: no checksums, a Nextcloud copy would not be recognised: %s", document_id, exc)
+                log.warning(
+                    "%s: no checksums, a Nextcloud copy would not be recognised: %s",
+                    self._where("paperless", document_id),
+                    exc,
+                )
         text = normalize_text(doc.get("content") or "")
         resolved = self._index_text(stats, item, text, checksums, previous)
         if resolved is not None:
             adopted = self.db.adopt_by_checksums(resolved, checksums)
             if adopted:
-                log.info("paperless %s: %d Nextcloud copies of this file now share its index entry", document_id, adopted)
+                log.info(
+                    "%s: %d Nextcloud copies of this file now share its index entry",
+                    self._where("paperless", document_id),
+                    adopted,
+                )
 
     # ---- nextcloud ------------------------------------------------------------
 
@@ -278,7 +315,13 @@ class Syncer:
                     stats.unchanged += 1
                     continue
                 self._guarded(
-                    stats, f"nextcloud {entry.path}", self._process_nextcloud, client, entry, source_id, previous
+                    stats,
+                    self._where("nextcloud", source_id, entry.path),
+                    self._process_nextcloud,
+                    client,
+                    entry,
+                    source_id,
+                    previous,
                 )
             if state.pruned:
                 log.debug("nextcloud: %d unchanged folders were not opened", len(state.pruned))
@@ -329,7 +372,7 @@ class Syncer:
                 stats.refreshed += 1
             else:
                 stats.same_file += 1
-                log.info("nextcloud %s: same file is already indexed; linked", entry.path)
+                log.info("%s: same file is already indexed; linked", self._where("nextcloud", source_id, entry.path))
             self.db.upsert_location(item, same_file, "indexed", "same_file", None, checksums)
             return
 
@@ -338,7 +381,7 @@ class Syncer:
         except ExtractError as exc:
             self.db.upsert_location(item, None, "skipped", None, str(exc), checksums)
             stats.skipped += 1
-            log.info("nextcloud %s: skipped (%s)", entry.path, exc)
+            log.info("%s: skipped (%s)", self._where("nextcloud", source_id, entry.path), exc)
             return
         self._index_text(stats, item, text, checksums, previous)
 

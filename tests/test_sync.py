@@ -7,12 +7,15 @@ item stops at, what gets written, and when a run refuses to continue.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 import pytest
 
+import rag.sync
 from rag.chunking import normalize_text, text_hash
 from rag.db import Item
+from rag.sources.nextcloud import Entry
 from rag.sync import TooManyErrors, _MAX_CONSECUTIVE_ERRORS, Stats, Syncer, _parse_iso, _title
 from tests.doubles import FakeDatabase
 
@@ -374,3 +377,138 @@ def test_the_fingerprint_ignores_credentials_and_scheduling(settings, make_setti
     db = FakeDatabase(settings)
     same = make_settings(NEXTCLOUD_APP_PASSWORD="other", SYNC_INTERVAL_MINUTES="999")
     assert Syncer(same, db, FakeLLM())._nextcloud_fingerprint() == Syncer(settings, db, FakeLLM())._nextcloud_fingerprint()
+
+
+# ---- every word about one file quotes its address ---------------------------
+
+
+class StubPaperless:
+    """Stands in for :class:`rag.sources.paperless.PaperlessClient`."""
+
+    def __init__(self, **overrides):
+        self.document = {"title": "Faktura 2/2024", "content": "Ala ma kota i pies ma kość."}
+        self.document.update(overrides)
+        self.closed = False
+
+    def list_versions(self):
+        yield "12", "2024-03-02T10:00:00Z"
+
+    def get_document(self, document_id):
+        return self.document
+
+    def names(self, kind):
+        return {}
+
+    def get_checksums(self, document_id):
+        return ["md5"]
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class StubNextcloud:
+    """Stands in for :class:`rag.sources.nextcloud.NextcloudClient`."""
+
+    def __init__(self, data: bytes = b""):
+        self.data = data
+
+    def download(self, path, max_bytes):
+        return self.data
+
+
+def entry(**overrides):
+    fields = dict(
+        path="/Dokumenty/note.md",
+        is_dir=False,
+        etag="etag1",
+        fileid="4711",
+        size=9,
+        modified=None,
+        content_type="text/markdown",
+    )
+    fields.update(overrides)
+    return Entry(**fields)
+
+
+def test_a_location_is_labelled_with_its_address(make_settings):
+    settings = make_settings(
+        PAPERLESS_PUBLIC_URL="https://docs.example",
+        NEXTCLOUD_PUBLIC_URL="https://cloud.example",
+    )
+    syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
+    assert syncer._where("paperless", "12") == "paperless 12 <https://docs.example/documents/12/details>"
+    assert syncer._where("nextcloud", "4711", "/Dokumenty/note.md") == (
+        "nextcloud /Dokumenty/note.md <https://cloud.example/index.php/f/4711>"
+    )
+
+
+def test_a_location_without_a_derivable_address_is_labelled_by_name_only(make_settings):
+    """A Nextcloud row stored before file ids were recorded has no address to quote."""
+    settings = make_settings(NEXTCLOUD_PUBLIC_URL="https://cloud.example")
+    syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
+    assert syncer._where("nextcloud", "/Dokumenty/note.md") == "nextcloud /Dokumenty/note.md"
+
+
+def test_indexing_a_file_logs_its_address(make_settings, caplog):
+    settings = make_settings(MIN_TEXT_CHARS="5", PAPERLESS_PUBLIC_URL="https://docs.example")
+    syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
+
+    with caplog.at_level(logging.INFO, logger="rag.sync"):
+        syncer._index_text(Stats(), item(source="paperless", source_id="12", path=None), "Ala ma kota.", [], None)
+
+    assert "paperless 12 <https://docs.example/documents/12/details>: indexed 'Faktura' (1 chunks)" in caplog.text
+
+
+def test_a_second_copy_of_the_same_text_logs_its_address(make_settings, llm, caplog):
+    settings = make_settings(MIN_TEXT_CHARS="5", PAPERLESS_PUBLIC_URL="https://docs.example")
+    db = FakeDatabase(settings)
+    text = normalize_text("Ala ma kota i pies ma kość.")
+    db.documents[text_hash(text)] = 99
+    syncer = Syncer(settings, db, llm)
+
+    with caplog.at_level(logging.INFO, logger="rag.sync"):
+        syncer._index_text(Stats(), item(source="paperless", source_id="12", path=None), text, [], None)
+
+    assert "paperless 12 <https://docs.example/documents/12/details>:" in caplog.text
+    assert "same text as an indexed document; linked" in caplog.text
+
+
+def test_an_unreadable_file_is_logged_with_its_address(make_settings, caplog):
+    settings = make_settings(NEXTCLOUD_PUBLIC_URL="https://cloud.example")
+    syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
+
+    with caplog.at_level(logging.INFO, logger="rag.sync"):
+        syncer._process_nextcloud(
+            Stats(), StubNextcloud(b"\x00\x01"), entry(path="/Dokumenty/binary.zip"), "4711", None
+        )
+
+    assert "nextcloud /Dokumenty/binary.zip <https://cloud.example/index.php/f/4711>: skipped" in caplog.text
+
+
+def test_a_file_matching_an_indexed_one_is_logged_with_its_address(make_settings, caplog):
+    settings = make_settings(NEXTCLOUD_PUBLIC_URL="https://cloud.example")
+    db = FakeDatabase(settings, checksum_match=99)
+    syncer = Syncer(settings, db, FakeLLM())
+
+    with caplog.at_level(logging.INFO, logger="rag.sync"):
+        syncer._process_nextcloud(Stats(), StubNextcloud(b"text"), entry(), "4711", None)
+
+    assert "nextcloud /Dokumenty/note.md <https://cloud.example/index.php/f/4711>: same file is already indexed" in (
+        caplog.text
+    )
+
+
+def test_a_failing_item_is_logged_with_its_address(make_settings, caplog, monkeypatch):
+    class Exploding(StubPaperless):
+        def get_document(self, document_id):
+            raise RuntimeError("Paperless-ngx returned HTTP 500")
+
+    settings = make_settings(PAPERLESS_PUBLIC_URL="https://docs.example")
+    client = Exploding()
+    monkeypatch.setattr(rag.sync, "PaperlessClient", lambda s: client)
+    syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
+
+    with caplog.at_level(logging.ERROR, logger="rag.sync"):
+        syncer._sync_paperless(Stats(), force=False, allow_mass_delete=False)
+
+    assert "paperless 12 <https://docs.example/documents/12/details>: RuntimeError: Paperless-ngx" in caplog.text

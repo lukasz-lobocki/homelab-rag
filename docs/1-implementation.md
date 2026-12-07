@@ -129,11 +129,16 @@ Paperless-ngx is processed first, then Nextcloud. Each new document is logged,
 and each source ends with a summary line:
 
 ```
-INFO rag.sync: paperless 12: indexed 'Faktura Orange marzec 2026' (2 chunks)
+INFO rag.sync: paperless 12 <http://dock.lan:8081/documents/12/details>: indexed 'Faktura Orange marzec 2026' (2 chunks)
 INFO rag.sync: paperless: 214 listed, 0 unchanged, 214 new (655 chunks embedded), 0 duplicates linked, 0 metadata updates, 0 without text, 0 removed, 0 errors
-INFO rag.sync: nextcloud /Documents/skan.pdf: same file is already indexed; linked
+INFO rag.sync: nextcloud /Documents/skan.pdf <http://dock.lan:8780/index.php/f/4711>: same file is already indexed; linked
 INFO rag.sync: nextcloud: 96 listed, 0 unchanged, 81 new (240 chunks embedded), 9 duplicates linked, 0 metadata updates, 6 without text, 0 removed, 0 errors
 ```
+
+Every line about a single file quotes its address in `<...>` — the same address
+the **Sources** list of an answer links to, so you can open the file the ingester
+is talking about. It uses `PAPERLESS_PUBLIC_URL` / `NEXTCLOUD_PUBLIC_URL`
+([configuration guide](2-configuration.md#paperless-ngx)).
 
 The first sync takes as long as the embedding model needs for all your text.
 You can stop and restart at any time; finished documents are not repeated.

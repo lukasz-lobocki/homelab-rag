@@ -10,9 +10,9 @@ from rag.retrieval import (
     cited_numbers,
     format_context,
     format_sources_markdown,
-    place_url,
     retrieve,
 )
+from rag.sources import source_url
 from tests.doubles import FakeDatabase
 
 
@@ -72,21 +72,21 @@ def test_punctuation_never_reaches_to_tsquery():
 
 
 def test_paperless_link_points_at_the_document_view(settings):
-    assert place_url(settings, "paperless", "12") == "http://dock.lan:8081/documents/12/details"
+    assert source_url(settings, "paperless", "12") == "http://dock.lan:8081/documents/12/details"
 
 
 def test_nextcloud_link_uses_the_file_id(settings):
-    assert place_url(settings, "nextcloud", "4711") == "http://dock.lan:8780/index.php/f/4711"
+    assert source_url(settings, "nextcloud", "4711") == "http://dock.lan:8780/index.php/f/4711"
 
 
 def test_a_nextcloud_path_fallback_has_no_link(make_settings):
     """Older rows stored the path instead of a file id; there is nothing to link to."""
     settings = make_settings(NEXTCLOUD_PUBLIC_URL="https://cloud.example")
-    assert place_url(settings, "nextcloud", "/Dokumenty/note.md") == ""
+    assert source_url(settings, "nextcloud", "/Dokumenty/note.md") == ""
 
 
 def test_an_unknown_source_has_no_link(settings):
-    assert place_url(settings, "dropbox", "1") == ""
+    assert source_url(settings, "dropbox", "1") == ""
 
 
 # ---- retrieve ---------------------------------------------------------------

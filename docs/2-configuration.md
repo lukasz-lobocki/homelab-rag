@@ -57,7 +57,7 @@ docker compose up -d
 | --- | --- | --- |
 | `PAPERLESS_ENABLED` | `true` | Set `false` to skip this source. |
 | `PAPERLESS_URL` | `http://dock.lan:8081` | Address the ingester uses. |
-| `PAPERLESS_PUBLIC_URL` | same as `PAPERLESS_URL` | Address used in the source links in answers, if your browser reaches Paperless-ngx under a different name. |
+| `PAPERLESS_PUBLIC_URL` | same as `PAPERLESS_URL` | Address used in the source links in answers and in the ingester log lines, if your browser reaches Paperless-ngx under a different name. |
 | `PAPERLESS_TOKEN` | none, required | API token. The ingester sees exactly the documents this user can view. |
 | `PAPERLESS_FETCH_CHECKSUMS` | `true` | Reads each document's file checksums so the same file in Nextcloud is recognised. Set `false` if the two never share files; this saves one request per new or changed document. |
 | `PAPERLESS_API_VERSION` | empty | Pins the REST API version (`Accept: ...; version=N`). Leave empty unless your Paperless-ngx version requires it. |
@@ -68,7 +68,7 @@ docker compose up -d
 | --- | --- | --- |
 | `NEXTCLOUD_ENABLED` | `true` | Set `false` to skip this source. |
 | `NEXTCLOUD_URL` | `http://dock.lan:8780` | Address the ingester uses. |
-| `NEXTCLOUD_PUBLIC_URL` | same as `NEXTCLOUD_URL` | Address used in the source links in answers. |
+| `NEXTCLOUD_PUBLIC_URL` | same as `NEXTCLOUD_URL` | Address used in the source links in answers and in the ingester log lines. |
 | `NEXTCLOUD_USER` | none, required | User ID from the WebDAV address. |
 | `NEXTCLOUD_APP_PASSWORD` | none, required | App password of that user. |
 | `NEXTCLOUD_PATHS` | `/` | Comma-separated folders to index, with everything below them. |
