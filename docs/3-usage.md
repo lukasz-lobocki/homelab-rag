@@ -179,6 +179,12 @@ docker compose logs --tail 100 ingester     # sync activity and errors
 docker compose logs --tail 100 rag-api      # one line per question: the question, the search query used, documents found
 ```
 
+Each ingester line about a single file quotes its address in `<...>`, so you can
+open it in a browser and check what the ingester saw. The address comes from
+`PAPERLESS_PUBLIC_URL` / `NEXTCLOUD_PUBLIC_URL`, exactly like the **Sources**
+links in answers. A Nextcloud entry indexed before file ids were recorded has no
+address to quote and appears by path only.
+
 **Backup.** The index can always be rebuilt from Nextcloud and Paperless-ngx, so a
 backup only saves the time of embedding everything again:
 
@@ -239,4 +245,4 @@ docker compose start
 | Chat titles look like answers, or answering feels slow to start | Background tasks go through `homelab-rag` | Set the **External Task Model** ([configuration guide](2-configuration.md#set-the-task-model)) |
 | Follow-up questions are slow | The rewrite call runs with thinking enabled | Set `REWRITE_EXTRA_BODY` ([configuration guide](2-configuration.md#chat-qwen38-flash)), or `QUERY_REWRITE=false` |
 | Answers say nothing was found although the document exists | First sync not finished, or the wording is far from the document's | `status` to check; `search "<query>"` to see what is retrieved; add distinctive words |
-| Source links open the wrong host | Browser reaches the services under other names | Set `PAPERLESS_PUBLIC_URL` and `NEXTCLOUD_PUBLIC_URL` |
+| Source links or the addresses in the ingester log open the wrong host | Browser reaches the services under other names | Set `PAPERLESS_PUBLIC_URL` and `NEXTCLOUD_PUBLIC_URL` |

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from urllib.parse import quote
 
 from .config import Settings
 from .db import Database
 from .llm import LLM, vector_literal
+from .sources import source_url
 
 _SOURCE_LABELS = {"paperless": "Paperless-ngx", "nextcloud": "Nextcloud"}
 
@@ -51,14 +51,6 @@ def build_tsquery(query: str) -> str | None:
     return " | ".join(words[:16]) or None
 
 
-def place_url(settings: Settings, source: str, source_id: str) -> str:
-    if source == "paperless":
-        return f"{settings.paperless_public_url}/documents/{quote(source_id)}/details"
-    if source == "nextcloud" and source_id.isdigit():
-        return f"{settings.nextcloud_public_url}/index.php/f/{source_id}"
-    return ""
-
-
 def retrieve(settings: Settings, db: Database, llm: LLM, query: str, top_k: int | None = None) -> list[Source]:
     query = query.strip()
     if not query:
@@ -86,7 +78,7 @@ def retrieve(settings: Settings, db: Database, llm: LLM, query: str, top_k: int 
                 Place(
                     source=loc["source"],
                     label=_SOURCE_LABELS.get(loc["source"], loc["source"]),
-                    url=place_url(settings, loc["source"], loc["source_id"]),
+                    url=source_url(settings, loc["source"], loc["source_id"]),
                     title=loc["title"],
                     path=loc["path"],
                     metadata=loc["metadata"] or {},
