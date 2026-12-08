@@ -43,7 +43,7 @@ services:
     shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
-      interval: 10s
+      interval: 37s
       timeout: 5s
       retries: 10
     # Only needed to inspect the database from another machine:
@@ -63,7 +63,7 @@ services:
       - "${RAG_API_PORT:-8765}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 30s
+      interval: 47s
       timeout: 5s
       retries: 3
       start_period: 20s
