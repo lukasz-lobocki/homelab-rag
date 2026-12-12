@@ -44,9 +44,9 @@ Limits to know about:
   incomplete; use the filters in Paperless-ngx for that kind of question.
 - A new or changed document becomes searchable after the next sync, up to
   15 minutes later (`SYNC_INTERVAL_MINUTES`).
-- Outlook `.msg` files in Nextcloud are searchable by their body text and listed
-  under their file name. Subject, sender, recipients, date and attachments are not
-  indexed ([details](2-configuration.md#outlook-messages-msg)).
+- Outlook `.msg` files in Nextcloud contribute their subject, sender, recipients,
+  date and body, and are listed under their file name. Attachments are not indexed
+  ([details](2-configuration.md#outlook-messages-msg)).
 - Scanned PDFs stored only in Nextcloud have no text and are not searchable. Add
   them to Paperless-ngx, which runs OCR.
 
@@ -239,6 +239,8 @@ docker compose start
 | Log: `Nextcloud folder '/X/' does not exist` | Typo in `NEXTCLOUD_PATHS` (names are case-sensitive) | Correct the path |
 | Log: `N of M indexed items are missing from the source. Nothing was removed` | Safety limit for mass deletion | If intended, `sync --allow-mass-delete` |
 | A file is in Nextcloud but never found | Unsupported type, no text layer, too large, excluded, or hidden | `python -m rag skipped` shows files that were read but had no text; check `NEXTCLOUD_EXTENSIONS`, `NEXTCLOUD_EXCLUDE`, `NEXTCLOUD_PATHS` for the rest |
+| `skipped` says `password-protected PDF` | The PDF opens only with a password | Remove the password in your PDF reader and save a copy, or exclude such files |
+| `skipped` says `damaged or unreadable .docx file` (or another extension) | The file is corrupt, or is a different format saved under that extension | Open it once in its own application and save it again |
 | A file changed on external storage is not picked up | Storage changed outside Nextcloud, so folder etags did not change | Set `NEXTCLOUD_FULL_SCAN=true`, or run `sync --force` |
 | `homelab-rag` is missing in Open WebUI | Connection not saved, wrong URL or key | `curl http://dock.lan:8765/v1/models` from the Open WebUI host; re-check the connection |
 | Open WebUI shows `inference server error: ...` | The inference server rejected or failed a request | The message contains the server's reply; also check `docker compose logs rag-api` |

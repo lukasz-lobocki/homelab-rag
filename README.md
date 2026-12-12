@@ -65,7 +65,7 @@ rag/
   sync.py               incremental sync and deduplication
   sources/paperless.py  Paperless-ngx REST client
   sources/nextcloud.py  Nextcloud WebDAV client
-  extract.py            text from txt/md, PDF, docx, odt, and Outlook .msg (through extract_msg)
+  extract.py            text from txt/md and, through docling, PDF, Word, OpenDocument, Excel, PowerPoint, HTML, CSV, LaTeX and mail (.eml/.msg)
   chunking.py           text normalisation and chunking
   llm.py                embeddings and chat client
   db.py                 schema and all SQL, including the hybrid search query
