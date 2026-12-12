@@ -4,11 +4,11 @@ name: homelab-rag
 x-app: &app
   # Default: the image is built here, from the Dockerfile in this folder.
   build: .
-  image: homelab-rag:1.2.1
+  image: homelab-rag:1.3.0
   # To run the published image from ghcr.io instead, delete the two lines above and
   # uncomment this one, then `docker compose pull`. Keep the version number as it is;
   # the publish workflow reads it to name the tag it pushes.
-  # image: ghcr.io/lukasz-lobocki/homelab-rag:1.1
+  # image: ghcr.io/lukasz-lobocki/homelab-rag:1.3.0
   restart: unless-stopped
   env_file: .env
   environment:

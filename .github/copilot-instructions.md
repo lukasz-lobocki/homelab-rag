@@ -76,7 +76,7 @@ inside the Docker network — `status`, `sync`, `ask` and `serve` will block wai
 database when run from the host. Use the venv for quick checks of dependency-free code:
 
 ```bash
-.venv/bin/python -c "from rag.chunking import split_text; print(len(split_text(open('f.md').read())))"
+.venv/bin/python -c "from rag.extract import extract_text; from rag.chunking import chunk_document; e = extract_text('f.md', open('f.md','rb').read()); print(chunk_document(e.document, 500))"
 .venv/bin/python -m rag --help
 ```
 
@@ -89,8 +89,9 @@ One image serves both application containers ([Dockerfile](../Dockerfile),
 `ingester` runs `loop`, `rag-api` runs `serve`. Both talk to the same `pgvector` service
 and share all settings through the environment.
 
-Data flow: `sources/{paperless,nextcloud}.py` → `extract.py` → `chunking.py` →
-`llm.py` (embeddings) → `db.py` ← `retrieval.py` → `chat.py` → `api.py`.
+Data flow: `sources/{paperless,nextcloud}.py` → `extract.py` (files via `extract_text()`,
+Paperless OCR text via `parse_text()`) → `chunking.py` → `llm.py` (embeddings) → `db.py`
+← `retrieval.py` → `chat.py` → `api.py`.
 
 ### The three-table model is the whole design
 
@@ -115,8 +116,14 @@ embed, store. Consequences to preserve:
   run so a failed file is retried. `NEXTCLOUD_FULL_SCAN` / `sync --force` bypass this.
 - `_remove_missing` refuses to unlink more than `MAX_DELETE_RATIO` of a source (and more
   than 20 items) unless `--allow-mass-delete`. Keep this guard.
-- Text must pass through `normalize_text()` before hashing or chunking, otherwise two
-  extractions of one document hash differently.
+- Text must pass through `normalize_text()` before hashing, otherwise two extractions of
+  one document hash differently. `extract.py` does it once, in `_finish()`, so
+  `Extracted.text` is already normalised — don't normalise again in `sync.py`. Chunks are
+  normalised separately inside `chunk_document()`.
+- Every input becomes a `DoclingDocument`: files via `extract_text()`, Paperless-ngx OCR
+  text via `parse_text()`, plain-text files by decoding locally (`_plain()`, for the
+  encoding control) and handing the string to docling's Markdown backend. Keep both
+  sources on that one path so one chunker serves all of them.
 
 ### Index identity
 
@@ -171,9 +178,14 @@ Streaming relays upstream SSE chunks and injects the source list before the fina
   Docstrings explain *why* a non-obvious choice was made (paging by page number instead of
   following Paperless' `next` link, late imports in `__main__.py` so `--help` works without
   the DB driver, merged docx cells repeating) — match that style.
-- Parser libraries (`pypdf`, `docx`, `odf`, `charset_normalizer`) are imported **inside**
-  the functions in [rag/extract.py](../rag/extract.py), keeping extraction of one format
-  independent of the others.
+- Docling is imported **inside** the functions in [rag/extract.py](../rag/extract.py) and
+  [rag/chunking.py](../rag/chunking.py): only the ingester reads or chunks files, and
+  neither `serve` nor `--help` should pay for it. `charset_normalizer` likewise stays
+  inside `_plain()`.
+- **Nothing may be downloaded at run time.** Extraction uses docling's model-free PDF
+  pipeline, and chunking uses the counting tokenizer in `chunking.py` instead of
+  `HybridChunker`'s default Hugging Face one. Never add the `feat-chunking` extra or a
+  dependency that pulls `transformers`: declare `semchunk` and `tree-sitter` directly.
 - Vectors cross module boundaries as pgvector text literals produced by
   `llm.vector_literal()`.
 - `requirements.txt` pins ranges with upper bounds (`>=x,<y`); add new dependencies there

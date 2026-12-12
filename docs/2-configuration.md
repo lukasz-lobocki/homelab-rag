@@ -82,8 +82,7 @@ docker compose up -d
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `SYNC_INTERVAL_MINUTES` | `15` | Pause between two syncs. |
-| `CHUNK_SIZE` | `1500` | Maximum characters per chunk. Applies to documents indexed from now on. |
-| `CHUNK_OVERLAP` | `200` | Characters shared by neighbouring chunks. |
+| `CHUNK_MAX_TOKENS` | `500` | How much goes into one indexed piece, counted in tokens (about three characters each). Applies to documents indexed from now on; run `reset` to re-chunk everything. |
 | `MIN_TEXT_CHARS` | `20` | Documents with less text are recorded as "without text". |
 | `MAX_DELETE_RATIO` | `0.5` | Safety limit: if more than this share of a source's items (and more than 20) vanish at once, nothing is removed. See [usage guide](3-usage.md#deleted-files). |
 | `FTS_CONFIG` | `simple` | PostgreSQL text search configuration for the keyword half of the search. |
@@ -171,8 +170,8 @@ NEXTCLOUD_EXCLUDE=*/Archive/*,*/node_modules/*,*.draft.md
 Files and folders whose name starts with a dot (`.git`, `.obsidian`, `.trash`)
 are always ignored.
 
-Add file types. Anything that is not `.pdf`, `.docx`, `.odt` or `.msg` is read as plain
-text, so text formats can simply be added:
+Add file types. Everything that is not listed below is read as plain text, so other
+text formats can simply be added:
 
 ```ini
 NEXTCLOUD_EXTENSIONS=.txt,.md,.pdf,.docx,.odt,.msg,.tex,.csv,.log
@@ -190,41 +189,70 @@ the removal back; confirm it once with:
 docker compose exec ingester python -m rag sync --source nextcloud --allow-mass-delete
 ```
 
+### What each file type gives you
+
+Every format below is read by [docling](https://docling-project.github.io/docling/),
+which understands the internal structure of these files, so headings, tables and lists
+survive into the index instead of collapsing into a stream of words.
+
+| Type | Extensions | What is indexed |
+| --- | --- | --- |
+| Plain text | `.txt` `.text` `.log` `.md` `.markdown` `.rst` `.org` `.qmd` `.rmd` | The file in its own encoding, read as Markdown: headings, lists and tables become structure. Lines of one paragraph are joined. |
+| PDF | `.pdf` | The text layer, in reading order. No headings or table structure. |
+| Word | `.docx` `.dotx` `.docm` `.dotm` | Paragraphs, headings as `#`, tables as rows. |
+| OpenDocument text | `.odt` `.ott` | Paragraphs and headings as `#`. |
+| Spreadsheets | `.xlsx` `.xlsm` `.csv` `.ods` | Each sheet as a table. |
+| Presentations | `.pptx` `.pptm` `.odp` | Each slide's text boxes and tables. |
+| Web pages | `.html` `.htm` `.xhtml` | Visible text, with headings kept. |
+| Mail | `.eml` `.msg` | Subject, sender, recipients, date and body. |
+| LaTeX | `.tex` `.latex` | The document text, without the markup. |
+
 Not supported: scanned PDFs without a text layer (add them to Paperless-ngx, which
-runs OCR), legacy `.doc`, spreadsheets, presentations, images, and the mail formats
-`.eml` and `.pst`.
+runs OCR), legacy `.doc` and `.xls` (re-save them, or let Paperless-ngx handle them),
+images, archives, and the mail formats `.pst` and `.mbox`.
+
+Adding one of the newer types is a matter of listing it:
+
+```ini
+NEXTCLOUD_EXTENSIONS=.txt,.md,.markdown,.rst,.org,.pdf,.docx,.odt,.msg,.xlsx,.pptx,.eml,.html
+```
 
 ### Outlook messages (`.msg`)
 
-The text of a `.msg` file is read with the [extract_msg](https://pypi.org/project/extract-msg/)
-package, which is installed in the image. For each new or changed message the
-ingester runs:
+A `.msg` file contributes its subject, sender, recipients and date as well as its body,
+so a message can be found by who sent it or when, not only by words the writer typed.
 
-```bash
-python -m extract_msg --dump-stdout <file>
-```
-
-and indexes what the command prints, which is the plain-text body of the message.
-
-- **Body only.** Subject, sender, recipients and date are not part of that output,
-  so they are searchable only where the body itself repeats them (as quoted replies
-  and signatures often do).
 - **Title.** The source list shows the file name. Outlook names a saved message
   after its subject, so the title usually is the subject.
 - **Attachments.** Neither their names nor their contents are indexed. Save an
   attachment to Nextcloud as its own file to make it searchable.
 - **Messages without a text body** are listed by `python -m rag skipped` with the
-  reason, as are files with the `.msg` extension that are not Outlook messages
-  and messages the command cannot read.
-- **Cost.** One short-lived process per new or changed message, stopped after
-  120 seconds. Unchanged messages are not read again.
+  reason, as are files with the `.msg` extension that are not Outlook messages.
 
-To check one message by hand:
+## How documents are cut into pieces
 
-```bash
-docker compose cp ./example.msg ingester:/tmp/example.msg
-docker compose exec ingester python -m extract_msg --dump-stdout /tmp/example.msg
-```
+Every document - a Word file, a plain-text note, the OCR text of a Paperless-ngx
+scan - is read by [docling](https://docling-project.github.io/docling/) first and cut
+into pieces afterwards, so the same rules apply to all three sources:
+
+- A piece holds at most `CHUNK_MAX_TOKENS` tokens of text. Short paragraphs and list
+  items are packed together until that limit; a longer section is cut between
+  sentences.
+- Each piece starts with the headings it sits under, on their own lines. When only
+  that piece is retrieved later, it still says what it belongs to.
+- A table split over several pieces repeats its header row in each of them, so
+  "100 zl" is never found without knowing which column it came from.
+- A block of code is cut between lines, never inside one statement.
+
+Nothing is downloaded for this and no model runs: the size of a piece is measured by
+counting characters rather than real tokens, which is why `CHUNK_MAX_TOKENS` is a
+rough budget. Where the cuts fall comes from the document itself, and that is what
+decides whether an answer arrives with usable context.
+
+Changing `CHUNK_MAX_TOKENS` affects documents indexed from now on; the containers do
+not complain if you change it. To re-cut everything already in the index, rebuild it
+with `docker compose run --rm ingester reset --yes` (as described under
+[Inference server](#inference-server)) and let the next sync run.
 
 ## Models
 
@@ -246,8 +274,11 @@ EMBED_DOC_TEMPLATE={text}
 
 Changing `EMBED_DOC_TEMPLATE` requires an index rebuild (`reset`, see above).
 
-The default `CHUNK_SIZE` of 1500 characters stays well below the 2048-token limit,
-also for Polish text.
+The default `CHUNK_MAX_TOKENS` of 500 keeps every piece far below that 2048-token
+limit, also for Polish text. The count is approximate on purpose: the size of a piece
+is measured by its length (about three characters per token) while its *boundaries*
+come from the real structure of the document - see
+[how documents are cut](#how-documents-are-cut-into-pieces).
 
 To use another embedding model, set `EMBED_MODEL` and `EMBED_DIM` (at most 2000),
 adjust or disable the templates, and rebuild the index.
@@ -284,7 +315,7 @@ words (PostgreSQL full-text search). The two result lists are merged, and the be
 | Answers miss details that are in the documents | Raise `TOP_K` to 12 and `MAX_CONTEXT_CHARS` to 24000 |
 | Answers mix in unrelated documents | Lower `TOP_K` to 5 |
 | Slow answers | Lower `TOP_K`; set the thinking options above |
-| Long documents are cut at awkward places | Raise `CHUNK_SIZE` to 2000 (applies to newly indexed documents; `reset` to apply to all) |
+| Long documents are cut at awkward places | Raise `CHUNK_MAX_TOKENS` to 800 (applies to newly indexed documents; `reset` to apply to all) |
 | Documents are in English only | `FTS_CONFIG=english` adds stemming to the keyword search (needs `reset`) |
 
 `FTS_CONFIG=simple` matches exact word forms and works for any language, including

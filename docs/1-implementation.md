@@ -215,7 +215,7 @@ The workflow runs when you start it by hand: **Actions** →
 
 | Field | Effect |
 |---|---|
-| `version` left empty | Publishes the version written in `docker-compose.yml` (`image: homelab-rag:1.1`) |
+| `version` left empty | Publishes the version written in `docker-compose.yml` (`image: homelab-rag:1.3.0`) |
 | `version` set to `1.2` or `v1.2.3` | Publishes `<version>`; a leading `v` is dropped |
 | `version` set to `1.2-rc1` | Publishes `1.2-rc1`; turn **latest** off so a pre-release does not become what `latest` means |
 | **latest** ticked | Also moves `:latest` to this image |
@@ -250,7 +250,7 @@ In `docker-compose.yml`, inside the `x-app: &app` block at the top, delete the `
 line and the local `image:` line, and uncomment the one below them:
 
 ```yaml
-  image: ghcr.io/lukasz-lobocki/homelab-rag:1.1
+  image: ghcr.io/lukasz-lobocki/homelab-rag:1.3.0
 ```
 
 Then pull and restart:

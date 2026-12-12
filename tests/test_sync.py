@@ -15,6 +15,7 @@ import pytest
 import rag.sync
 from rag.chunking import normalize_text, text_hash
 from rag.db import Item
+from rag.extract import parse_text
 from rag.sources.nextcloud import Entry
 from rag.sync import TooManyErrors, _MAX_CONSECUTIVE_ERRORS, Stats, Syncer, _parse_iso, _title
 from tests.doubles import FakeDatabase
@@ -30,6 +31,11 @@ class FakeLLM:
 
     def close(self) -> None:
         pass
+
+
+def extracted(text: str):
+    """What extraction hands the sync: the normalised text and its parsed document."""
+    return parse_text("Faktura", text)
 
 
 def item(**overrides) -> Item:
@@ -96,7 +102,7 @@ def test_text_shorter_than_the_minimum_is_stored_as_skipped(make_settings, llm):
     syncer = Syncer(settings, db, llm)
     stats = Stats()
 
-    assert syncer._index_text(stats, item(), "krótki", ["md5"], None) is None
+    assert syncer._index_text(stats, item(), extracted("krótki"), ["md5"], None) is None
     assert stats.skipped == 1
     assert db.added("upsert_location") == [("42", None, "skipped", None, "no extractable text", ["md5"])]
     assert llm.calls == [], "nothing is embedded for text nobody can search"
@@ -108,7 +114,7 @@ def test_new_text_is_chunked_embedded_and_linked(make_settings, llm):
     syncer = Syncer(settings, db, llm)
     stats = Stats()
 
-    document_id = syncer._index_text(stats, item(), "Ala ma kota i pies ma kość.", [], None)
+    document_id = syncer._index_text(stats, item(), extracted("Ala ma kota i pies ma kość."), [], None)
 
     assert document_id is not None
     assert (stats.new, stats.chunks, stats.same_text) == (1, 1, 0)
@@ -125,10 +131,41 @@ def test_identical_text_links_to_the_existing_document_without_embedding(setting
     syncer = Syncer(settings, db, llm)
     stats = Stats()
 
-    assert syncer._index_text(stats, item(), text, [], None) == 7
+    assert syncer._index_text(stats, item(), extracted(text), [], None) == 7
     assert (stats.new, stats.same_text, stats.refreshed) == (0, 1, 0)
     assert llm.calls == [], "the second copy of a text is never embedded"
     assert db.added("upsert_location")[0][:4] == ("42", 7, "indexed", "same_text")
+
+
+def test_both_sources_chunk_the_parsed_document_not_the_raw_text(make_settings, llm):
+    """The chunker sees structure, so a heading ends up in front of its own text."""
+    settings = make_settings(MIN_TEXT_CHARS="5")
+    db = FakeDatabase(settings)
+    syncer = Syncer(settings, db, llm)
+
+    paperless = StubPaperless()
+    paperless.document = {"title": "Faktura", "content": "# Faktura VAT\n\nDo zaplaty 100 zl."}
+    syncer._process_paperless(Stats(), paperless, "12", "v1", None)
+    assert llm.calls[-1][1] == ["Faktura VAT\nDo zaplaty 100 zl."]
+
+    syncer._process_nextcloud(
+        Stats(), StubNextcloud("# Notatka\n\nKupic chleb.\n".encode()), entry(), "4711", None
+    )
+    assert llm.calls[-1][1] == ["Notatka\nKupic chleb."]
+
+
+def test_a_paperless_document_without_ocr_text_is_skipped_not_an_error(make_settings, llm):
+    settings = make_settings(MIN_TEXT_CHARS="5")
+    db = FakeDatabase(settings)
+    syncer = Syncer(settings, db, llm)
+    stats = Stats()
+
+    blank = StubPaperless()
+    blank.document = {"title": "Skan", "content": ""}
+    syncer._process_paperless(stats, blank, "13", "v1", None)
+
+    assert stats.errors == 0 and stats.skipped == 1
+    assert db.added("upsert_location")[-1][:5] == ("13", None, "skipped", None, "no extractable text")
 
 
 def test_an_unchanged_document_refreshes_metadata_only(settings, llm):
@@ -139,7 +176,7 @@ def test_an_unchanged_document_refreshes_metadata_only(settings, llm):
     stats = Stats()
     previous = {"document_id": 7, "link": "new", "id": 3}
 
-    assert syncer._index_text(stats, item(), text, [], previous) == 7
+    assert syncer._index_text(stats, item(), extracted(text), [], previous) == 7
     assert (stats.new, stats.same_text, stats.refreshed) == (0, 0, 1)
     assert db.added("upsert_location")[0][:4] == ("42", 7, "indexed", "new"), "keeps the original link reason"
 
@@ -454,7 +491,9 @@ def test_indexing_a_file_logs_its_address(make_settings, caplog):
     syncer = Syncer(settings, FakeDatabase(settings), FakeLLM())
 
     with caplog.at_level(logging.INFO, logger="rag.sync"):
-        syncer._index_text(Stats(), item(source="paperless", source_id="12", path=None), "Ala ma kota.", [], None)
+        syncer._index_text(
+            Stats(), item(source="paperless", source_id="12", path=None), extracted("Ala ma kota."), [], None
+        )
 
     assert "paperless 12 <https://docs.example/documents/12/details>: indexed 'Faktura' (1 chunks)" in caplog.text
 
@@ -467,7 +506,7 @@ def test_a_second_copy_of_the_same_text_logs_its_address(make_settings, llm, cap
     syncer = Syncer(settings, db, llm)
 
     with caplog.at_level(logging.INFO, logger="rag.sync"):
-        syncer._index_text(Stats(), item(source="paperless", source_id="12", path=None), text, [], None)
+        syncer._index_text(Stats(), item(source="paperless", source_id="12", path=None), extracted(text), [], None)
 
     assert "paperless 12 <https://docs.example/documents/12/details>:" in caplog.text
     assert "same text as an indexed document; linked" in caplog.text

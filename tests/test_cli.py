@@ -92,11 +92,11 @@ def test_an_unknown_command_is_rejected_by_the_parser():
 
 
 def test_an_unusable_setting_is_reported_before_anything_connects(clean_env, capsys):
-    clean_env(CHUNK_SIZE="duzo")
+    clean_env(CHUNK_MAX_TOKENS="duzo")
     assert main(["status"]) == 2
     err = capsys.readouterr().err
     assert err.startswith("Configuration error:")
-    assert "CHUNK_SIZE" in err
+    assert "CHUNK_MAX_TOKENS" in err
 
 
 @pytest.fixture

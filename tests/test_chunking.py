@@ -1,10 +1,20 @@
-"""Normalisation, hashing and paragraph-aware chunking."""
+"""Normalisation, hashing and document-aware chunking.
+
+The chunking tests parse real Markdown with docling - which needs no model, no
+network and no database - and then look at the chunks it produces.
+"""
 
 from __future__ import annotations
 
 import hashlib
 
-from rag.chunking import normalize_text, split_text, text_hash
+from rag.chunking import chunk_document, normalize_text, text_hash
+from rag.extract import parse_text
+
+
+def chunks(markdown: str, max_tokens: int = 500) -> list[str]:
+    """Chunk a snippet the way a sync would chunk an item."""
+    return chunk_document(parse_text("dokument.md", markdown).document, max_tokens)
 
 
 def test_normalize_text_unifies_line_endings():
@@ -47,77 +57,98 @@ def test_text_hash_is_the_sha256_of_the_text():
     assert text_hash("abc") == hashlib.sha256(b"abc").hexdigest()
 
 
+# ---- chunking ----------------------------------------------------------------
+
+
 def test_short_text_stays_one_chunk():
-    assert split_text("one sentence") == ["one sentence"]
+    assert chunks("Jedno zdanie.") == ["Jedno zdanie."]
 
 
-def test_empty_text_produces_no_chunks():
-    assert split_text("") == []
-    assert split_text("   \n\n  ") == []
+def test_an_item_without_text_produces_no_chunks():
+    assert chunks("") == []
+    assert chunks("   \n\n  ") == []
 
 
-def test_chunks_never_exceed_the_requested_size():
-    text = normalize_text("\n\n".join(f"Akapit {i}. " + "lorem ipsum dolor " * 8 for i in range(40)))
-    for size in (200, 600, 1500):
-        chunks = split_text(text, size, size // 5)
-        assert chunks, text
-        assert max(len(chunk) for chunk in chunks) <= size
+def test_every_heading_above_a_chunk_is_prefixed_to_it():
+    """A retrieved chunk has to say what it belongs to; it arrives without its heading."""
+    result = chunks("# Kociol\n\n## Uruchomienie\n\nNacisnij zielony przycisk.\n")
+    assert len(result) == 1
+    assert result[0].splitlines()[:2] == ["Kociol", "Uruchomienie"]
+    assert result[0].endswith("Nacisnij zielony przycisk.")
+
+
+def test_each_section_is_prefixed_with_the_whole_heading_path():
+    result = chunks("# Ksiazka\n\n## Rozdzial 1\n\nTresc pierwsza.\n\n## Rozdzial 2\n\nTresc druga.\n", 20)
+    assert len(result) == 2
+    assert result[0].splitlines()[:2] == ["Ksiazka", "Rozdzial 1"]
+    assert result[1].splitlines()[:2] == ["Ksiazka", "Rozdzial 2"]
+
+
+def test_short_paragraphs_are_packed_into_one_chunk():
+    result = chunks("Akapit pierwszy.\n\nAkapit drugi.\n\nAkapit trzeci.\n")
+    assert len(result) == 1
+    assert "Akapit pierwszy." in result[0] and "Akapit trzeci." in result[0]
+
+
+def test_long_text_is_cut_at_sentence_boundaries():
+    text = "Pierwsze zdanie. Drugie zdanie. Trzecie zdanie. Czwarte zdanie."
+    result = chunks(text, 12)
+    assert len(result) > 1
+    for chunk in result:
+        body = chunk.rsplit("\n", 1)[-1]
+        assert body.endswith("."), chunk
+
+
+def test_no_chunk_exceeds_the_token_budget():
+    text = "\n\n".join(f"Akapit {i}. " + "lorem ipsum dolor sit amet " * 6 for i in range(30))
+    for max_tokens in (50, 150, 500):
+        result = chunks(text, max_tokens)
+        assert result
+        # the budget is kept in characters at three characters per token, plus the
+        # breadcrumb of headings, which is not counted against it
+        assert max(len(chunk) for chunk in result) <= max_tokens * 3 + 80, max_tokens
 
 
 def test_everything_survives_the_split():
-    text = normalize_text("\n\n".join(f"Akapit {i}." for i in range(30)))
-    joined = " ".join(split_text(text, 120, 30))
+    text = "\n\n".join(f"Akapit {i}." for i in range(30))
+    joined = "\n".join(chunks(text, 40))
     for i in range(30):
         assert f"Akapit {i}." in joined
 
 
-def test_cuts_happen_at_paragraph_boundaries_when_possible():
-    paragraphs = [f"Para {i} " + "x" * 40 for i in range(9)]
-    chunks = split_text(normalize_text("\n\n".join(paragraphs)), 200, 0)
-    # every chunk is a whole number of paragraphs, none is cut mid-paragraph
-    assert all(chunk in "\n\n".join(paragraphs) for chunk in chunks)
-    assert [chunk.split("\n\n")[0].rsplit(" ", 1)[0] for chunk in chunks] == ["Para 0", "Para 4", "Para 8"]
+def test_a_table_keeps_its_header_row_in_every_piece():
+    table = "| Czesc | Cena |\n| --- | --- |\n" + "".join(
+        f"| Element {i} | {i} zl |\n" for i in range(10)
+    )
+    result = chunks(f"# Cennik\n\n{table}", 20)
+    assert len(result) > 1
+    for chunk in result:
+        assert "Cena" in chunk, chunk
 
 
-def test_sentences_are_not_cut_in_half():
-    text = normalize_text("To jest zdanie. " * 12)
-    for chunk in split_text(text, 60, 0):
-        assert chunk.endswith(".")
+def test_a_list_of_short_items_becomes_one_chunk():
+    result = chunks("# Lista\n\n- mleko\n- chleb\n- bateria\n")
+    assert len(result) == 1
+    assert all(item in result[0] for item in ("mleko", "chleb", "bateria"))
 
 
-def test_consecutive_chunks_share_the_overlap():
-    text = normalize_text("aa bb cc dd ee ff gg hh ii jj kk ll mm nn oo pp")
-    chunks = split_text(text, 20, 8)
-    assert chunks[0] == "aa bb cc dd ee ff"
-    assert chunks[1].startswith("ee ff ")
-    assert chunks[-1].endswith("oo pp")
+def test_a_long_code_block_is_cut_between_lines_only():
+    code = [f"linia_{i} = {i}" for i in range(20)]
+    result = chunks(f"# Skrypt\n\n```python\n{chr(10).join(code)}\n```\n", 60)
+    assert len(result) > 1
+    for chunk in result:
+        for line in chunk.splitlines():
+            if line and not line.startswith(("Skrypt", "```")):
+                assert line in code, repr(line)
 
 
-def test_overlap_is_dropped_when_it_would_overfill_the_chunk():
-    text = normalize_text("One. Two. Three. Four. Five. Six.")
-    chunks = split_text(text, 14, 6)
-    assert chunks == ["One. Two.", "Two. Three.", "Four. Five.", "Five. Six."]
+def test_the_default_budget_keeps_chunks_under_the_embedding_limit():
+    text = "Zdanie, które jest dość długie i niesie tresc. " * 400
+    result = chunks(text)
+    assert len(result) > 5
+    assert all(len(chunk) <= 500 * 3 + 80 for chunk in result)
 
 
-def test_no_overlap_means_no_repetition():
-    text = normalize_text("One. Two. Three. Four. Five. Six.")
-    assert split_text(text, 14, 0) == ["One. Two.", "Three. Four.", "Five. Six."]
-
-
-def test_a_single_long_word_is_cut_hard():
-    chunks = split_text("a" * 250, 100, 0)
-    assert [len(chunk) for chunk in chunks] == [100, 100, 50]
-    assert "".join(chunks) == "a" * 250
-
-
-def test_a_long_line_without_blanks_falls_back_to_sentences():
-    text = "Pierwsze zdanie. Drugie zdanie. Trzecie zdanie. Czwarte zdanie."
-    chunks = split_text(text, 40, 0)
-    assert chunks == ["Pierwsze zdanie. Drugie zdanie.", "Trzecie zdanie. Czwarte zdanie."]
-
-
-def test_default_sizes_keep_chunks_within_the_default_budget():
-    text = normalize_text("Zdanie, które jest dość długie. " * 400)
-    chunks = split_text(text)
-    assert len(chunks) > 5
-    assert all(len(chunk) <= 1500 for chunk in chunks)
+def test_chunking_the_same_text_twice_gives_the_same_chunks():
+    text = "# Tytul\n\nAkapit.\n\n## Podtytul\n\nDwa zdania. Kolejne zdanie.\n"
+    assert chunks(text, 30) == chunks(text, 30)
