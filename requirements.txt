@@ -8,3 +8,9 @@ charset-normalizer>=3,<4
 # docling's model-free PDF pipeline. A type listed in DOCLING_FORMAT_NAMES also needs
 # its format-* extra here, otherwise those files are skipped with a clear reason.
 docling-slim[convert-core,format-pdf,format-docx,format-pptx,format-xlsx,format-html,format-opendocument,format-email,format-latex]>=2.150,<3
+# Chunking. docling's own "feat-chunking" extra is deliberately not used: it installs
+# transformers, which would download tokenizer weights on the first sync. The two
+# packages below are all the chunker needs once rag/chunking.py counts tokens itself;
+# their bounds mirror what the installed docling-core declares.
+semchunk>=2.2,<4
+tree-sitter>=0.25,<0.27

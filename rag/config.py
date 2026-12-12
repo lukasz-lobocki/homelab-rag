@@ -118,8 +118,7 @@ class Settings:
     nextcloud_full_scan: bool
     # ingestion
     sync_interval_minutes: int
-    chunk_size: int
-    chunk_overlap: int
+    chunk_max_tokens: int
     min_text_chars: int
     max_delete_ratio: float
     fts_config: str
@@ -185,8 +184,7 @@ class Settings:
             nextcloud_max_file_mb=_int("NEXTCLOUD_MAX_FILE_MB", 50),
             nextcloud_full_scan=_bool("NEXTCLOUD_FULL_SCAN", False),
             sync_interval_minutes=max(1, _int("SYNC_INTERVAL_MINUTES", 15)),
-            chunk_size=_int("CHUNK_SIZE", 1500),
-            chunk_overlap=_int("CHUNK_OVERLAP", 200),
+            chunk_max_tokens=_int("CHUNK_MAX_TOKENS", 500),
             min_text_chars=_int("MIN_TEXT_CHARS", 20),
             max_delete_ratio=_float("MAX_DELETE_RATIO", 0.5),
             fts_config=_get("FTS_CONFIG", "simple").lower(),
@@ -210,10 +208,10 @@ class Settings:
             raise ConfigError(f"FTS_CONFIG must be a text search configuration name, got {self.fts_config!r}")
         if not 1 <= self.embed_dim <= 2000:
             raise ConfigError("EMBED_DIM must be between 1 and 2000 (pgvector's limit for an indexed vector column)")
-        if self.chunk_size < 200:
-            raise ConfigError("CHUNK_SIZE must be at least 200 characters")
-        if not 0 <= self.chunk_overlap < self.chunk_size // 2:
-            raise ConfigError("CHUNK_OVERLAP must be smaller than half of CHUNK_SIZE")
+        if not 50 <= self.chunk_max_tokens <= 2048:
+            raise ConfigError(
+                "CHUNK_MAX_TOKENS must be between 50 and 2048; longer chunks are refused by the embedding model"
+            )
         if "{text}" not in self.embed_query_template or "{text}" not in self.embed_doc_template:
             raise ConfigError("EMBED_QUERY_TEMPLATE and EMBED_DOC_TEMPLATE must contain {text}")
 

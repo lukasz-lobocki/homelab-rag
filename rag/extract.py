@@ -1,20 +1,31 @@
-"""Turn a downloaded file into plain text.
+"""Turn a downloaded file into text plus the structure docling found in it.
 
-Everything that is not plain text is handed to `docling <https://docling-project.github.io/docling/>`_,
+Everything is handed to `docling <https://docling-project.github.io/docling/>`_,
 which knows the internal structure of Word, OpenDocument, PowerPoint, Excel, HTML,
 CSV, LaTeX and mail files, so this module holds no per-format parsers of its own.
-Two deliberate choices:
+Every path returns a ``DoclingDocument``, which is what `rag/chunking.py` hands to
+docling's chunker. Three deliberate choices:
 
-* **Plain text is read here, not by docling.** docling parses `.txt` as Markdown,
-  which joins the lines of a paragraph and turns a leading `-` into a bullet: an
-  address written over four lines comes back as one line. Its decoder also guesses
-  single-byte encodings, so a file saved as cp1250 comes back with garbled Polish
-  letters. Reading those bytes directly keeps both intact.
+* **The bytes are decoded here, the text is parsed by docling.** docling's decoder
+  guesses single-byte encodings, so a file saved as cp1250 comes back with garbled
+  Polish letters; `_plain()` keeps that under control. The decoded string is then
+  parsed by docling's Markdown backend like any other input, so a `.txt` heading or
+  a bulleted list is understood as structure. The price is that Markdown joins the
+  lines of a paragraph: an address written over four lines is one sentence to the
+  chunker. That is accepted in exchange for structure-aware chunks everywhere.
 * **The model-free PDF pipeline.** ``NativePdfPipeline`` reads the text stored in a
   PDF with pypdfium2 and runs no layout, table or OCR model, which keeps the image
   small (no PyTorch, no model weights, nothing to download at run time) and a whole
   PDF under a second. The price is a flat reading order: no heading levels and no
   table structure in PDFs. Scanned PDFs still have no text, as before.
+* **Text that never was a file** - Paperless-ngx hands over OCR output - goes through
+  the same Markdown backend via `parse_text()`, so one chunker serves all three
+  sources.
+
+The ``text`` of an `Extracted` is the normalised text of the item: what is hashed for
+deduplication and measured against ``MIN_TEXT_CHARS``. Chunks are produced from
+``document``, so for a file read by docling the two differ wherever Markdown escapes
+or reflows something; the hash only has to be stable for one extraction of one file.
 """
 
 from __future__ import annotations
@@ -24,15 +35,27 @@ import logging
 import posixpath
 import re
 import threading
+from dataclasses import dataclass
+from typing import Any
+
+from .chunking import normalize_text
 
 
 class ExtractError(Exception):
     """The file cannot be turned into text (wrong type, damaged, no text layer)."""
 
 
+@dataclass(frozen=True)
+class Extracted:
+    """An item's text, and the parsed document the chunker works from."""
+
+    text: str
+    document: Any  # DoclingDocument
+
+
 log = logging.getLogger("rag.extract")
 
-# Read as written, with no parser in between. Everything else goes to docling.
+# Decoded here rather than by docling, then parsed as Markdown like any other input.
 PLAIN_TEXT_EXTENSIONS = frozenset(
     {".txt", ".text", ".log", ".md", ".markdown", ".rst", ".org", ".qmd", ".rmd"}
 )
@@ -40,7 +63,10 @@ PLAIN_TEXT_EXTENSIONS = frozenset(
 # File types docling is asked to handle, named by their InputFormat value. A name
 # whose backend is missing from the image is dropped when the converter is built, so
 # a type can be listed here before its dependency is added to requirements.txt.
-DOCLING_FORMAT_NAMES = ("pdf", "docx", "odt", "ods", "odp", "pptx", "xlsx", "csv", "html", "email", "latex")
+# "md" is in the list although no file reaches it as a file: `parse_text()` and the
+# plain-text path both hand a string to the Markdown backend, which refuses to run
+# unless that format is allowed by the converter.
+DOCLING_FORMAT_NAMES = ("pdf", "docx", "odt", "ods", "odp", "pptx", "xlsx", "csv", "html", "email", "latex", "md")
 
 # Stop a pathological PDF after this much work. Only a paginated pipeline (PDF)
 # enforces it; the other backends parse their whole input in one go.
@@ -58,16 +84,34 @@ def extension(path: str) -> str:
     return posixpath.splitext(path)[1].lower()
 
 
-def extract_text(path: str, data: bytes) -> str:
+def extract_text(path: str, data: bytes) -> Extracted:
+    """Read one downloaded file: its text, and the document the chunker reads."""
     ext = extension(path)
-    if ext in PLAIN_TEXT_EXTENSIONS:
-        return _plain(data)
     try:
+        if ext in PLAIN_TEXT_EXTENSIONS:
+            return _as_markdown(path, _plain(data))
         return _with_docling(path, data)
     except ExtractError:
         raise
     except Exception as exc:  # docling and its backends raise many different error types
         raise ExtractError(f"cannot read {ext or 'file'}: {_reason(exc)}") from exc
+
+
+def parse_text(name: str, text: str) -> Extracted:
+    """Parse text that never was a file: Paperless-ngx hands over its OCR output.
+
+    It goes through the same Markdown backend as a `.txt` file, so all three kinds
+    of input reach the chunker as the same kind of document. Text that is blank -
+    Paperless-ngx answers a document with no readable page with an empty string -
+    gives an empty result rather than an error: the sync records such an item as
+    "without text" instead of counting it as a failure.
+    """
+    try:
+        return _as_markdown(name or "document", text, strict=False)
+    except ExtractError:
+        raise
+    except Exception as exc:
+        raise ExtractError(f"cannot read the text of {name or 'this document'}: {_reason(exc)}") from exc
 
 
 # ---- docling ------------------------------------------------------------------
@@ -106,26 +150,61 @@ def _converter_instance():
     return _converter
 
 
-def _with_docling(path: str, data: bytes) -> str:
-    from docling.datamodel.base_models import ConversionStatus, DocumentStream
+def _as_markdown(name: str, text: str, strict: bool = True) -> Extracted:
+    """Parse an already-decoded string with docling's Markdown backend."""
+    from docling.datamodel.base_models import DocumentStream
 
-    result = _converter_instance().convert(
-        DocumentStream(name=posixpath.basename(path), stream=io.BytesIO(data)),
-        raises_on_error=False,  # the reasons are collected in result.errors
+    # Not `DocumentConverter.convert_string()`: that one insists on raising, and the
+    # reason for a failure belongs in `_failure()` next to the file name. The `.md`
+    # suffix is what selects the Markdown backend, whatever the item is really called.
+    stream = DocumentStream(name=posixpath.basename(name) + ".md", stream=io.BytesIO(text.encode("utf-8")))
+    result = _converter_instance().convert(stream, raises_on_error=False)
+    return _finish(name, result, strict=strict)
+
+
+def _with_docling(path: str, data: bytes) -> Extracted:
+    from docling.datamodel.base_models import DocumentStream
+
+    return _finish(
+        path,
+        _converter_instance().convert(
+            DocumentStream(name=posixpath.basename(path), stream=io.BytesIO(data)),
+            raises_on_error=False,  # the reasons are collected in result.errors
+        ),
     )
+
+
+def _finish(path: str, result, strict: bool = True) -> Extracted:
+    """Check one conversion result and pair the document with its text.
+
+    ``strict`` is switched off only for Paperless-ngx text, where an empty result
+    is a fact about the source document rather than a file this stack failed to
+    read; there, "nothing came out" stays a skip and not an error.
+    """
+    from docling.datamodel.base_models import ConversionStatus
+
     if result.status not in (ConversionStatus.SUCCESS, ConversionStatus.PARTIAL_SUCCESS):
         raise ExtractError(_failure(path, result))
 
     # Markdown keeps the structure docling found (headings, tables, lists) without
     # its escaping, which would litter the indexed text with backslashes.
-    text = result.document.export_to_markdown(escape_html=False, escape_underscores=False)
+    text = normalize_text(result.document.export_to_markdown(escape_html=False, escape_underscores=False))
     if len(text) > MAX_EXTRACT_CHARS:
         raise ExtractError(f"would extract {len(text)} characters, more than the {MAX_EXTRACT_CHARS} limit")
-    if not text.strip():
+    if not text:
+        if not strict:
+            return Extracted(text="", document=_empty_document(path))
         if extension(path) == ".pdf":
             raise ExtractError("PDF has no text layer (scanned image); add it to Paperless-ngx for OCR")
         raise ExtractError("no text found in the file")
-    return text
+    return Extracted(text=text, document=result.document)
+
+
+def _empty_document(name: str) -> Any:
+    """A document with no items, for an input that produced no text at all."""
+    from docling_core.types.doc import DoclingDocument
+
+    return DoclingDocument(name=posixpath.basename(name))
 
 
 # What docling's backends say about the frequent causes, reworded into one line that

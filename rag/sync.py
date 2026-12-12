@@ -26,10 +26,10 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .chunking import normalize_text, split_text, text_hash
+from .chunking import chunk_document, text_hash
 from .config import Settings
 from .db import Database, Item
-from .extract import ExtractError, extension, extract_text
+from .extract import Extracted, ExtractError, extension, extract_text, parse_text
 from .llm import LLM, vector_literal
 from .sources import source_url
 from .sources.nextcloud import Entry, NextcloudClient, TooLarge, WalkState
@@ -148,8 +148,11 @@ class Syncer:
                     f"{_MAX_CONSECUTIVE_ERRORS} items failed in a row; giving up until the next run"
                 ) from exc
 
-    def _index_text(self, stats: Stats, item: Item, text: str, checksums: list[str], previous: dict | None) -> int | None:
+    def _index_text(
+        self, stats: Stats, item: Item, extracted: Extracted, checksums: list[str], previous: dict | None
+    ) -> int | None:
         """Steps 3 and 4: link to a document with the same text, or embed a new one."""
+        text = extracted.text
         if len(text) < self.s.min_text_chars:
             self.db.upsert_location(item, None, "skipped", None, "no extractable text", checksums)
             stats.skipped += 1
@@ -157,7 +160,7 @@ class Syncer:
         digest = text_hash(text)
         document_id = self.db.find_document(digest)
         if document_id is None:
-            chunks = split_text(text, self.s.chunk_size, self.s.chunk_overlap)
+            chunks = chunk_document(extracted.document, self.s.chunk_max_tokens)
             vectors = [vector_literal(v) for v in self.llm.embed_documents(item.title, chunks)]
             document_id = self.db.create_document(digest, item.title, chunks, vectors, len(text))
             link = "new"
@@ -269,8 +272,8 @@ class Syncer:
                     self._where("paperless", document_id),
                     exc,
                 )
-        text = normalize_text(doc.get("content") or "")
-        resolved = self._index_text(stats, item, text, checksums, previous)
+        extracted = parse_text(item.title, doc.get("content") or "")
+        resolved = self._index_text(stats, item, extracted, checksums, previous)
         if resolved is not None:
             adopted = self.db.adopt_by_checksums(resolved, checksums)
             if adopted:
@@ -377,13 +380,13 @@ class Syncer:
             return
 
         try:
-            text = normalize_text(extract_text(entry.path, data))
+            extracted = extract_text(entry.path, data)
         except ExtractError as exc:
             self.db.upsert_location(item, None, "skipped", None, str(exc), checksums)
             stats.skipped += 1
             log.info("%s: skipped (%s)", self._where("nextcloud", source_id, entry.path), exc)
             return
-        self._index_text(stats, item, text, checksums, previous)
+        self._index_text(stats, item, extracted, checksums, previous)
 
 
 def _title(path: str) -> str:

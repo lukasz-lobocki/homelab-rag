@@ -22,8 +22,7 @@ def test_defaults_match_the_shipped_configuration(settings):
     assert settings.top_k == 8
     assert settings.candidates == 40
     assert settings.rrf_k == 60
-    assert settings.chunk_size == 1500
-    assert settings.chunk_overlap == 200
+    assert settings.chunk_max_tokens == 500
     assert settings.sync_interval_minutes == 15
     assert settings.log_level == "INFO"
     assert settings.system_prompt == DEFAULT_SYSTEM_PROMPT
@@ -117,8 +116,8 @@ def test_floor_is_applied_to_counts(make_settings):
         ({"FTS_CONFIG": "simple english"}, "FTS_CONFIG"),
         ({"EMBED_DIM": "0"}, "EMBED_DIM must be between 1 and 2000"),
         ({"EMBED_DIM": "2001"}, "EMBED_DIM must be between 1 and 2000"),
-        ({"CHUNK_SIZE": "100"}, "CHUNK_SIZE must be at least 200"),
-        ({"CHUNK_SIZE": "400", "CHUNK_OVERLAP": "200"}, "CHUNK_OVERLAP must be smaller than half"),
+        ({"CHUNK_MAX_TOKENS": "49"}, "CHUNK_MAX_TOKENS must be between 50 and 2048"),
+        ({"CHUNK_MAX_TOKENS": "2049"}, "CHUNK_MAX_TOKENS must be between 50 and 2048"),
         ({"EMBED_QUERY_TEMPLATE": "query {title}"}, "must contain {text}"),
         ({"EMBED_DOC_TEMPLATE": "doc"}, "must contain {text}"),
     ],
